@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEX, canTrain, catchChance, eggSpecies, eligibleEvos, evolve, gain, newGame, newMon, rollEncounters, tickMon, tierName, trained } from './engine'
 import { expToNext } from './tuning'
+import * as E2 from './engine'
 
 const NOON = new Date(2026, 0, 10, 12).getTime()
 const MIDNIGHT = new Date(2026, 0, 10, 0, 30).getTime()
@@ -113,5 +114,21 @@ describe('wild', () => {
       expect(s.legend).toBe(false)
       expect(s.baby || !s.from).toBe(true)
     }
+  })
+})
+
+describe('bag', () => {
+  it('lists which owned Pokemon can use an item and what is missing', () => {
+    const g = E2.newGame('t', 25, NOON) // Pikachu
+    g.mons.push(E2.newMon(93), E2.newMon(95)) // Haunter, Onix
+    g.trainer.inv = { 'thunder-stone': 1, 'metal-coat': 1 }
+    expect(E2.itemUsers(g, 'thunder-stone').map((u) => [u.mon.sp, u.evo.to, u.missing])).toEqual([[25, 26, null]])
+    expect(E2.itemUsers(g, 'metal-coat').map((u) => [u.mon.sp, u.missing])).toEqual([[95, 'link-cable']])
+    g.trainer.inv['link-cable'] = 1
+    const cable = E2.itemUsers(g, 'link-cable')
+    expect(cable.map((u) => u.mon.sp).sort()).toEqual([93, 95])
+    expect(cable.every((u) => u.missing === null)).toBe(true)
+    expect(E2.itemUsers(g, 'fire-stone')).toEqual([])
+    expect(E2.itemSpecies('sun-stone').map((s) => s.en)).toEqual(['Gloom', 'Sunkern'])
   })
 })

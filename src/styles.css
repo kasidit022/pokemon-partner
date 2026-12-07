@@ -158,6 +158,15 @@ h4 { margin: 12px 0 8px; font-size: 16px; font-weight: 600; }
 .check small { display: block; color: var(--mut); font-size: 13px; }
 .filebtn input { display: none; }
 .filebtn.off { opacity: .45; pointer-events: none; }
+/* bag */
+.bagsec h4 { margin: 12px 0 2px; font-size: 14px; color: var(--mut); font-weight: 500; }
+.bagitem { border-bottom: 1px solid var(--line); }
+.bagitem .shoprow { border-bottom: 0; }
+.buy.use { background: var(--blu); color: #fff; }
+.baghint { margin: 0 0 10px; }
+.bagusers { display: grid; gap: 8px; padding-bottom: 12px; }
+.baguser img { width: 48px; height: 48px; }
+.bagopen { margin: 0 0 12px; }
 /* real-workout bonus */
 .fitbtn { width: 100%; border: 0; display: flex; align-items: center; gap: 12px; text-align: left; font-size: 15px; font-weight: 500; min-height: 64px; }
 .fitbtn .dot { width: 36px; height: 36px; border-radius: 50%; background: #e0457b; display: grid; place-items: center; flex: none; }

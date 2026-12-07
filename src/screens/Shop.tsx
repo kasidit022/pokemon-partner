@@ -3,6 +3,7 @@ import { store, useGame } from '../store'
 import { ITEMS } from '../engine/items'
 import { Coin } from '../components/common'
 import { chime } from '../media'
+import BagSheet from './Bag'
 
 const GROUPS: [string, string][] = [
   ['food', 'อาหาร'],
@@ -10,9 +11,10 @@ const GROUPS: [string, string][] = [
   ['evo', 'ไอเทมวิวัฒนาการ'],
 ]
 
-export default function Shop() {
+export default function Shop({ onEvolve }: { onEvolve: (monId: string) => void }) {
   const g = useGame()!
   const [msg, setMsg] = useState('')
+  const [bag, setBag] = useState(false)
   const t = g.trainer
   const buy = (id: string, price: number, name: string) => {
     if (t.coins < price) return setMsg('เหรียญไม่พอ ไปซ้อมกับคู่หูเพื่อหาเหรียญเพิ่มนะ')
@@ -28,7 +30,10 @@ export default function Shop() {
       <h2 className="title shoptitle">
         ร้านค้า <Coin n={t.coins} />
       </h2>
-      <p className="hint">ได้เหรียญจากการนั่งสมาธิ เดิน/วิ่ง และชกกระสอบ · เบอร์รี่กับข้าวปั้นให้ฟรีไม่จำกัด</p>
+      <p className="hint">ได้เหรียญจากการนั่งสมาธิ เดิน/วิ่ง ชกกระสอบ และส่งผลออกกำลังกายจริง · เบอร์รี่กับข้าวปั้นให้ฟรีไม่จำกัด</p>
+      <button className="btn bagopen" onClick={() => setBag(true)}>
+        เปิดกระเป๋าเพื่อใช้ของที่ซื้อ
+      </button>
       {msg && <p className="toastline">{msg}</p>}
       {GROUPS.map(([gid, label]) => (
         <section key={gid} className="card shop">
@@ -46,6 +51,7 @@ export default function Shop() {
           ))}
         </section>
       ))}
+      <BagSheet open={bag} onClose={() => setBag(false)} onEvolve={onEvolve} />
     </div>
   )
 }

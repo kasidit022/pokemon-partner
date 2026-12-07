@@ -76,10 +76,10 @@ export default function App() {
   return (
     <div className="app">
       <main>
-        {tab === 'home' && <Home goParty={() => setTab('party')} onEvolve={() => setEvolveId(g.trainer.active)} />}
+        {tab === 'home' && <Home onEvolve={() => setEvolveId(g.trainer.active)} onEvolveMon={setEvolveId} />}
         {tab === 'party' && <Party onEvolve={setEvolveId} goHome={() => setTab('home')} />}
         {tab === 'dex' && <Dex />}
-        {tab === 'shop' && <Shop />}
+        {tab === 'shop' && <Shop onEvolve={setEvolveId} />}
         {tab === 'me' && <Me />}
       </main>
       <nav className="tabs">

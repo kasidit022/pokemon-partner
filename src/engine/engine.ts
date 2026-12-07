@@ -213,6 +213,30 @@ export function evolve(g: Game, m: Mon, e: Evo, now = Date.now()) {
   log(m, `วิวัฒนาการจาก ${from} เป็น ${sp(e.to).en}`, now)
 }
 
+/** Does this evolution consume the given item (a stone, the link cable, or a held item)? */
+export const evoUsesItem = (e: Evo, id: string) =>
+  e.to <= 251 && ((e.kind === 'item' && e.item === id) || (e.kind === 'trade' && (id === 'link-cable' || e.held === id)))
+
+/** Species that can evolve with the given item. */
+export const itemSpecies = (id: string) => DEX.filter((s) => s.evos.some((e) => evoUsesItem(e, id)))
+
+/** Owned Pokémon that can use the item, with what is still missing (the other half of a trade pair) if anything. */
+export function itemUsers(g: Game, id: string) {
+  const inv = g.trainer.inv
+  const out: { mon: Mon; evo: Evo; missing: string | null; busy: boolean }[] = []
+  for (const mon of g.mons)
+    for (const evo of sp(mon.sp).evos) {
+      if (!evoUsesItem(evo, id)) continue
+      let missing: string | null = null
+      if (evo.kind === 'trade') {
+        if ((inv['link-cable'] ?? 0) <= 0) missing = 'link-cable'
+        else if (evo.held && (inv[evo.held] ?? 0) <= 0) missing = evo.held
+      }
+      out.push({ mon, evo, missing, busy: !!mon.act })
+    }
+  return out.sort((a, b) => Number(!!a.missing) - Number(!!b.missing) || Number(b.mon.loc === 'party') - Number(a.mon.loc === 'party'))
+}
+
 export function seen(t: Trainer, id: number) {
   if (!t.seen.includes(id)) t.seen.push(id)
 }

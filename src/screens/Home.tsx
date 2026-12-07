@@ -9,6 +9,7 @@ import * as A from '../actions'
 import { Bar, Coin, Hearts, Sheet, Sprite, mmss, useNow } from '../components/common'
 import { claimsLeft } from '../engine/workout'
 import FitSheet from './Fit'
+import BagSheet from './Bag'
 
 type Fx = { id: number; glyph: string; color: string; left: number; bottom: number; dx: number; delay: number }
 
@@ -138,19 +139,18 @@ const ICON: Record<string, JSX.Element> = {
   punch: <rect x="5" y="7" width="14" height="11" rx="4" fill="#fff" />,
   walk: <path d="M13 4l-3 7 4 3-1 6M10 11l-4 2M14 14l4 1" stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round" />,
   sleep: <path d="M15 4a8 8 0 1 0 5 13A7 7 0 0 1 15 4z" fill="#fff" />,
-  party: (
+  bag: (
     <>
-      <circle cx="12" cy="12" r="8" fill="none" stroke="#fff" strokeWidth="2.2" />
-      <path d="M4 12h16" stroke="#fff" strokeWidth="2.2" />
-      <circle cx="12" cy="12" r="2.6" fill="#fff" />
+      <path d="M6 9h12l1 10a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" fill="#fff" />
+      <path d="M9 9V7a3 3 0 0 1 6 0v2" stroke="#fff" strokeWidth="2.2" fill="none" />
     </>
   ),
 }
 
-export default function Home({ goParty, onEvolve }: { goParty: () => void; onEvolve: () => void }) {
+export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; onEvolveMon: (monId: string) => void }) {
   const g = useGame()!
   const m = E.activeMon(g)
-  const [sheet, setSheet] = useState<'' | 'feed' | 'med' | 'punch' | 'walk' | 'fit' | 'result'>('')
+  const [sheet, setSheet] = useState<'' | 'feed' | 'med' | 'punch' | 'walk' | 'fit' | 'bag' | 'result'>('')
   const [result, setResult] = useState('')
   const t = g.trainer
   const sp = E.sp(m.sp)
@@ -174,7 +174,7 @@ export default function Home({ goParty, onEvolve }: { goParty: () => void; onEvo
     }],
     ['walk', 'เดิน / วิ่ง', 'ความอึด', '#2fb36b', busy, () => setSheet('walk')],
     ['sleep', m.sleeping ? 'ปลุก' : 'พาเข้านอน', 'ฟื้นพลังงาน', '#3a5bd9', !!m.act, A.toggleSleep],
-    ['party', 'ปาร์ตี้', 'เปลี่ยนคู่หู', '#5d6d79', false, goParty],
+    ['bag', 'กระเป๋า', 'ใช้ไอเทม', '#5d6d79', false, () => setSheet('bag')],
   ]
 
   const showResult = (s: string | null) => {
@@ -313,6 +313,7 @@ export default function Home({ goParty, onEvolve }: { goParty: () => void; onEvo
       <WalkSheet open={sheet === 'walk'} onDone={showResult} onClose={() => setSheet('')} />
       <PunchSheet open={sheet === 'punch'} onClose={() => setSheet('')} />
       <FitSheet open={sheet === 'fit'} onClose={() => setSheet('')} />
+      <BagSheet open={sheet === 'bag'} onClose={() => setSheet('')} onEvolve={onEvolveMon} />
 
       <Sheet open={sheet === 'result'} title="เสร็จแล้ว!" onClose={() => setSheet('')}>
         <p className="result">{result}</p>
