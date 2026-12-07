@@ -1,0 +1,61 @@
+import { WARM_LINES_BOND } from './tuning'
+
+// Two sets per event: [normal, warm (bond >= WARM_LINES_BOND)]
+const L: Record<string, [string[], string[]]> = {
+  pet: [['...!?', '(ถอยไปนิดนึง)', 'ก็...ไม่ได้แย่นะ', 'อืม'], ['ฮิฮิ ชอบ!', 'ลูบอีกนะ~', 'มืออุ่นจัง', 'อยู่ด้วยกันแบบนี้แหละดี']],
+  petmax: [['พอแล้วน่า'], ['วันนี้ลูบจนหัวเงาแล้ว 555']],
+  full: [['ไม่เอาแล้ว อิ่ม!'], ['อิ่มแปล้ แต่ขอบคุณนะ']],
+  eat: [['งั่มๆ', 'อร่อย'], ['อร่อยที่สุดเลย!', 'ทำให้กินทุกวันได้ไหม']],
+  tired: [['เหนื่อย... ขอพักก่อน'], ['วันนี้ไม่ไหวแล้ว พักด้วยกันนะ']],
+  hungry: [['หิว... ไม่มีแรง'], ['ขอข้าวก่อนนะ แล้วค่อยลุย!']],
+  sleep: [['zzz...'], ['ฝันดีนะ...']],
+  wake: [['หาว~'], ['อรุณสวัสดิ์! วันนี้ลุยอะไรดี']],
+  medStart: [['หายใจเข้าลึกๆ...'], ['หายใจไปพร้อมกันนะ']],
+  medDone: [['ใจสงบขึ้นนิดนึง'], ['หายใจพร้อมกันแบบนี้ ชอบจัง']],
+  punchDone: [['เหนื่อยแต่สนุก!'], ['หมัดเราแรงขึ้นทุกวันเลยนะ!']],
+  walkStart: [['ไปกัน!'], ['ไปไหนก็ไปด้วยกัน!']],
+  walkDone: [['ไปมาแล้ว!'], ['วันนี้เดินด้วยกันสนุกมาก']],
+  idle: [['...', 'มองอะไรอยู่?', 'อยากทำอะไรดี'], ['อยู่ตรงนี้นะ', 'วันนี้เป็นไงบ้าง', 'ไปซ้อมกันไหม!', 'ชอบเวลาที่อยู่ด้วยกัน']],
+  sad: [['...(งอน)', 'หิวอะ'], ['เหงานะ ไม่มาเล่นด้วยเลย', 'ขอกอดหน่อย']],
+  up: [['เลเวลอัป!'], ['เราเก่งขึ้นด้วยกันแล้ว!']],
+  miss: [['อ้าว มาแล้ว'], ['คิดถึงสุดๆ!']],
+  hello: [['สวัสดี'], ['ดีใจที่เจอนะ!']],
+  busy: [['กำลังทำอย่างอื่นอยู่'], ['เดี๋ยวก่อนนะ ทำอันนี้อยู่']],
+  joined: [['...ฝากตัวด้วย'], ['ไปด้วยกัน!']],
+}
+
+export function line(key: string, bond: number) {
+  const set = L[key] ?? L.idle
+  const arr = set[bond >= WARM_LINES_BOND ? 1 : 0]
+  return arr[Math.floor(Math.random() * arr.length)]
+}
+
+// Particle glyph and colour by primary type
+export const TYPE_FX: Record<string, [string, string]> = {
+  fire: ['✦', '#ff7a2f'],
+  water: ['○', '#4aa8ff'],
+  electric: ['ϟ', '#ffd21f'],
+  grass: ['❦', '#4cbf6a'],
+  ghost: ['∿', '#9a6cff'],
+  psychic: ['✧', '#ff6fb5'],
+  ice: ['❄', '#8fe3ff'],
+  poison: ['●', '#b45cd6'],
+  dragon: ['✦', '#6d7bff'],
+  dark: ['✦', '#6b5a7a'],
+  fairy: ['✿', '#ff9ad1'],
+  bug: ['•', '#9ccc3a'],
+  rock: ['◆', '#b8a06a'],
+  ground: ['◆', '#d0a45c'],
+  steel: ['◇', '#a8b4c4'],
+  flying: ['〰', '#8fb6ff'],
+  fighting: ['!', '#e0533a'],
+  normal: ['♥', '#ff5a7a'],
+}
+
+export const TYPE_TH: Record<string, string> = {
+  normal: 'นอร์มอล', fire: 'ไฟ', water: 'น้ำ', electric: 'ไฟฟ้า', grass: 'หญ้า', ice: 'น้ำแข็ง', fighting: 'ต่อสู้', poison: 'พิษ', ground: 'ดิน', flying: 'บิน', psychic: 'พลังจิต', bug: 'แมลง', rock: 'หิน', ghost: 'ผี', dragon: 'มังกร', dark: 'ความมืด', steel: 'เหล็ก', fairy: 'แฟรี่',
+}
+
+export const TYPE_COLOR: Record<string, string> = {
+  normal: '#a8a77a', fire: '#ee8130', water: '#6390f0', electric: '#e5b800', grass: '#5fb944', ice: '#56c8c4', fighting: '#c22e28', poison: '#a33ea1', ground: '#d2a64a', flying: '#8e7ce8', psychic: '#f95587', bug: '#94a81a', rock: '#b6a136', ghost: '#735797', dragon: '#6f35fc', dark: '#705746', steel: '#8f8fae', fairy: '#e083b6',
+}

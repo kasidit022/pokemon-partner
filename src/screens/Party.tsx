@@ -1,0 +1,231 @@
+import { useMemo, useState } from 'react'
+import { store, ui, useGame } from '../store'
+import * as E from '../engine/engine'
+import * as T from '../engine/tuning'
+import { line, TYPE_TH } from '../engine/lines'
+import type { Mon } from '../engine/types'
+import { Bar, Hearts, Sheet, Sprite, Thumb, TypeChip } from '../components/common'
+
+export default function Party({ onEvolve, goHome }: { onEvolve: (monId: string) => void; goHome: () => void }) {
+  const g = useGame()!
+  const [sel, setSel] = useState<string | null>(null)
+  const [sort, setSort] = useState<'dex' | 'lv' | 'bond' | 'new'>('new')
+  const [type, setType] = useState('')
+  const party = E.partyOf(g)
+  const pc = useMemo(() => {
+    const list = g.mons.filter((m) => m.loc === 'pc' && (!type || E.sp(m.sp).types.includes(type)))
+    const by = { dex: (m: Mon) => m.sp, lv: (m: Mon) => -m.lv, bond: (m: Mon) => -m.bond, new: (m: Mon) => -m.caught }[sort]
+    return list.sort((a, b) => by(a) - by(b) || a.sp - b.sp)
+  }, [g, g.saved, sort, type])
+  const mon = g.mons.find((m) => m.id === sel) ?? null
+  const types = Object.keys(TYPE_TH)
+
+  return (
+    <div className="page">
+      <h2 className="title">
+        ปาร์ตี้ <span className="sub">{party.length}/{T.PARTY_MAX}</span>
+      </h2>
+      <div className="party">
+        {party.map((m) => (
+          <button key={m.id} className={'pcard' + (m.id === g.trainer.active ? ' active' : '')} onClick={() => setSel(m.id)}>
+            <div className="pimg">
+              <Sprite id={m.sp} shiny={m.shiny} />
+            </div>
+            <div className="pinfo">
+              <b>
+                {E.displayName(m)}
+                {m.shiny && <span className="shiny">✦</span>}
+              </b>
+              <span className="sub">
+                Lv.{m.lv} {m.id === g.trainer.active ? '· คู่หูหลัก' : ''}
+                {m.sleeping ? ' · หลับอยู่' : ''}
+              </span>
+              <Hearts bond={m.bond} />
+              <div className="minibars">
+                <Bar value={m.hunger} color={m.hunger < 20 ? '#e5484d' : '#ff9f40'} />
+                <Bar value={m.energy} color="#3a86ff" />
+                <Bar value={m.mood} color="#ff5a7a" />
+              </div>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      <h2 className="title">
+        กล่อง PC <span className="sub">{g.mons.filter((m) => m.loc === 'pc').length} ตัว</span>
+      </h2>
+      <div className="filters">
+        <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="เรียงตาม">
+          <option value="new">ล่าสุด</option>
+          <option value="dex">เลขโปเกเด็กซ์</option>
+          <option value="lv">เลเวล</option>
+          <option value="bond">ความสนิท</option>
+        </select>
+        <select value={type} onChange={(e) => setType(e.target.value)} aria-label="ธาตุ">
+          <option value="">ทุกธาตุ</option>
+          {types.map((t) => (
+            <option key={t} value={t}>
+              {TYPE_TH[t]}
+            </option>
+          ))}
+        </select>
+      </div>
+      {pc.length === 0 ? (
+        <p className="hint">ยังว่างอยู่ ตัวที่เกินปาร์ตี้ 6 ตัวจะมาอยู่ที่นี่</p>
+      ) : (
+        <div className="grid">
+          {pc.map((m) => (
+            <button key={m.id} className="cell" onClick={() => setSel(m.id)}>
+              <Thumb id={m.sp} shiny={m.shiny} />
+              <span>{E.displayName(m)}</span>
+              <small>Lv.{m.lv}</small>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <MonSheet mon={mon} onClose={() => setSel(null)} onEvolve={onEvolve} goHome={goHome} />
+    </div>
+  )
+}
+
+function MonSheet({ mon, onClose, onEvolve, goHome }: { mon: Mon | null; onClose: () => void; onEvolve: (id: string) => void; goHome: () => void }) {
+  const g = useGame()!
+  const [armed, setArmed] = useState(false)
+  const [msg, setMsg] = useState('')
+  if (!mon) return <Sheet open={false} title="" />
+  const s = E.sp(mon.sp)
+  const isActive = mon.id === g.trainer.active
+  const partyFull = E.partyOf(g).length >= T.PARTY_MAX
+  const evos = E.eligibleEvos(mon, g.trainer.inv)
+  const close = () => {
+    setArmed(false)
+    setMsg('')
+    onClose()
+  }
+  const activeBusy = !!E.activeMon(g).act
+
+  return (
+    <Sheet open title={E.displayName(mon)} onClose={close}>
+      <div className="monhead">
+        <div className="bigsprite">
+          <Sprite id={mon.sp} shiny={mon.shiny} />
+        </div>
+        <div>
+          <div>
+            #{String(s.id).padStart(3, '0')} {s.en} <span className="ja">{s.ja}</span>
+          </div>
+          <div className="chips">
+            {s.types.map((t) => (
+              <TypeChip key={t} t={t} />
+            ))}
+          </div>
+          <div className="sub">
+            Lv.{mon.lv} · {E.tierName(mon.bond)} ({Math.floor(mon.bond)})
+          </div>
+          <div className="sub">
+            พลังหมัด Lv.{T.statLevel(mon.str)} · ความอึด Lv.{T.statLevel(mon.sta)} · จิตใจ Lv.{T.statLevel(mon.mind)}
+          </div>
+        </div>
+      </div>
+      <label className="field">
+        ชื่อเล่น
+        <input
+          type="text"
+          maxLength={16}
+          placeholder={s.en}
+          value={mon.nick}
+          onChange={(e) => store.update(() => void (mon.nick = e.target.value.slice(0, 16)))}
+        />
+      </label>
+      <div className="btnrow">
+        {!isActive && (
+          <button
+            className="btn red"
+            onClick={() => {
+              if (activeBusy) return setMsg('คู่หูตัวปัจจุบันยังทำกิจกรรมอยู่ จบกิจกรรมก่อนนะ')
+              store.update((gg) => {
+                if (mon.loc === 'pc') {
+                  if (E.partyOf(gg).length >= T.PARTY_MAX) {
+                    const swap = E.activeMon(gg)
+                    swap.loc = 'pc'
+                  }
+                  mon.loc = 'party'
+                }
+                gg.trainer.active = mon.id
+              })
+              close()
+              goHome()
+              setTimeout(() => {
+                ui.anim('hop', 1100)
+                ui.say(line('joined', mon.bond))
+              }, 300)
+            }}
+          >
+            ตั้งเป็นคู่หูหลัก
+          </button>
+        )}
+        {evos.length > 0 && !mon.act && (
+          <button className="btn gold" onClick={() => onEvolve(mon.id)}>
+            ✦ วิวัฒนาการ
+          </button>
+        )}
+        {mon.loc === 'party' ? (
+          <button
+            className="btn"
+            disabled={isActive}
+            onClick={() => {
+              store.update(() => void (mon.loc = 'pc'))
+              close()
+            }}
+          >
+            ย้ายไปกล่อง PC
+          </button>
+        ) : (
+          <button
+            className="btn"
+            disabled={partyFull}
+            onClick={() => {
+              store.update(() => void (mon.loc = 'party'))
+              close()
+            }}
+          >
+            {partyFull ? 'ปาร์ตี้เต็มแล้ว' : 'ย้ายเข้าปาร์ตี้'}
+          </button>
+        )}
+        <button className="btn" onClick={() => store.update(() => void (mon.fav = !mon.fav))}>
+          {mon.fav ? '★ รายการโปรด' : '☆ เพิ่มรายการโปรด'}
+        </button>
+        <button
+          className="btn ghost"
+          disabled={isActive || mon.fav || g.mons.length <= 1}
+          onClick={() => {
+            if (!armed) return setArmed(true)
+            store.update((gg) => {
+              gg.mons = gg.mons.filter((x) => x.id !== mon.id)
+            })
+            close()
+          }}
+        >
+          {armed ? 'แน่ใจ? แตะอีกครั้งเพื่อปล่อย' : 'ปล่อยกลับธรรมชาติ'}
+        </button>
+      </div>
+      {msg && <p className="hint">{msg}</p>}
+      {(isActive || mon.fav) && <p className="hint">ปล่อยคู่หูหลักหรือตัวในรายการโปรดไม่ได้</p>}
+      <h4>บันทึกล่าสุด</h4>
+      <ul className="log">
+        {mon.log.slice(0, 15).map((l, i) => {
+          const d = new Date(l.t)
+          return (
+            <li key={i}>
+              <span>{l.x}</span>
+              <time>
+                {d.getDate()}/{d.getMonth() + 1} {String(d.getHours()).padStart(2, '0')}:{String(d.getMinutes()).padStart(2, '0')}
+              </time>
+            </li>
+          )
+        })}
+      </ul>
+    </Sheet>
+  )
+}
