@@ -15,7 +15,13 @@ function Need($cmd, $wingetId) {
 Need git 'Git.Git'
 Need gh 'GitHub.cli'
 
-gh auth status 2>$null
+# Run a native command quietly: with 'Stop', PowerShell 5.1 turns any stderr output into a fatal error.
+function Quiet([scriptblock]$cmd) {
+  $ErrorActionPreference = 'Continue'
+  & $cmd 2>$null | Out-Null
+}
+
+Quiet { gh auth status }
 if ($LASTEXITCODE -ne 0) {
   Write-Host 'Sign in to GitHub (choose GitHub.com, HTTPS, login with a web browser):' -ForegroundColor Yellow
   gh auth login --hostname github.com --git-protocol https --web
@@ -26,9 +32,9 @@ if (-not (Test-Path .git)) { git init -b main | Out-Null }
 if (-not (git config user.name)) { git config user.name $owner }
 if (-not (git config user.email)) { git config user.email "$owner@users.noreply.github.com" }
 git add -A
-git commit -m 'Pokemon Partner app' 2>$null | Out-Null
+Quiet { git commit -m 'Pokemon Partner app' }
 
-gh repo view "$owner/$repo" 2>$null | Out-Null
+Quiet { gh repo view "$owner/$repo" }
 if ($LASTEXITCODE -ne 0) {
   gh repo create $repo --public --source . --remote origin --push
 } else {
@@ -37,7 +43,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # Serve the prebuilt app in /docs
-gh api -X POST "repos/$owner/$repo/pages" -f 'source[branch]=main' -f 'source[path]=/docs' 2>$null | Out-Null
+Quiet { gh api -X POST "repos/$owner/$repo/pages" -f 'source[branch]=main' -f 'source[path]=/docs' }
 $url = "https://$owner.github.io/$repo/"
 Write-Host ''
 Write-Host "Done! In 1-2 minutes the app will be live at:" -ForegroundColor Green
