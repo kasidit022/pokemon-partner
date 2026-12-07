@@ -74,6 +74,7 @@ export function newGame(name: string, starter: number, now = Date.now()): Game {
     eggStreak: 0,
     wild: [],
     fit: { d: '', n: 0, keys: [] },
+    runner: { d: '', coins: 0, best: 0 },
   }
   return { v: 1, trainer, mons: [m], saved: now }
 }

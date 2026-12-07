@@ -2,6 +2,7 @@ import { store, ui } from './store'
 import * as E from './engine/engine'
 import * as T from './engine/tuning'
 import * as W from './engine/workout'
+import * as R from './engine/runner'
 import { item } from './engine/items'
 import { line, TYPE_FX } from './engine/lines'
 import { beep, chime } from './media'
@@ -79,7 +80,7 @@ export function feed(id: string) {
     m.hunger = E.clamp(m.hunger + it.food!.h)
     m.mood = E.clamp(m.mood + it.food!.m)
     if (it.food!.buff) m.buff = Date.now() + 36e5
-    const ups = E.gain(m, { exp: 2, bond: 1 })
+    const ups = E.gain(m, { exp: T.FEED.exp, bond: T.FEED.bond })
     ui.anim('eat', 1300)
     ui.say(line('eat', m.bond))
     ui.fx('♪', '#ff9f40', 2)
@@ -229,6 +230,25 @@ export function claimWorkout(w: W.Workout, hash: string): { reward: W.Reward } |
   })
   maybeGiveEgg()
   return { reward }
+}
+
+/** Pays out a finished coin-run. */
+export function runnerResult(collected: number, meters: number): R.RunReward | null {
+  let out: R.RunReward | null = null
+  store.update((g) => {
+    const m = E.activeMon(g)
+    E.tickMon(m)
+    const r = R.runnerReward(g.trainer, collected, meters)
+    R.applyRunner(g.trainer, r, meters)
+    m.energy = E.clamp(m.energy - T.RUNNER.energy)
+    m.hunger = E.clamp(m.hunger - T.RUNNER.hunger)
+    m.mood = E.clamp(m.mood + T.RUNNER.mood)
+    const ups = E.gain(m, { exp: r.exp, bond: r.bond, sta: r.sta })
+    E.log(m, `มินิเกมวิ่ง ${Math.floor(meters)} ม. · เก็บ ${collected} เหรียญ`)
+    celebrateLevels(m, ups)
+    out = r
+  })
+  return out
 }
 
 export function punchResult(hits: number) {

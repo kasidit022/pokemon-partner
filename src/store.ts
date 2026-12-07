@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { get, set } from 'idb-keyval'
 import type { Game } from './engine/types'
+import { gain } from './engine/engine'
 
 const KEY = 'pokemon-partner-v1'
 let game: Game | null = null
@@ -39,11 +40,13 @@ export function migrate(g: Game): Game {
   t.free ??= true
   t.sound ??= true
   t.fit ??= { d: '', n: 0, keys: [] }
+  t.runner ??= { d: '', coins: 0, best: 0 }
   for (const m of g.mons) {
     m.log ??= []
     m.act ??= null
     m.buff ??= 0
     m.nick ??= ''
+    gain(m, {}) // the level curve got gentler: cash in EXP a save already holds
   }
   return g
 }

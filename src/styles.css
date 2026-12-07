@@ -158,6 +158,20 @@ h4 { margin: 12px 0 8px; font-size: 16px; font-weight: 600; }
 .check small { display: block; color: var(--mut); font-size: 13px; }
 .filebtn input { display: none; }
 .filebtn.off { opacity: .45; pointer-events: none; }
+/* coin-run minigame */
+.runner { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column; align-items: center; padding: calc(8px + env(safe-area-inset-top)) 0 calc(16px + env(safe-area-inset-bottom)); overflow: auto; }
+.runtop { width: 100%; max-width: 560px; display: flex; align-items: center; gap: 14px; padding: 4px 14px; }
+.runtop .x { margin-left: auto; }
+.runtop .x:disabled { opacity: .3; }
+.runstat { font-weight: 600; font-size: 17px; font-variant-numeric: tabular-nums; }
+.runstat.sub { font-weight: 400; font-size: 13px; }
+.runfield { position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; flex: none; }
+.runfield canvas { display: block; }
+.runmon { position: absolute; left: 0; bottom: 0; pointer-events: none; will-change: transform; display: grid; place-items: end center; }
+.runmon img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; transform: scaleX(-1); }
+.runpanel { width: 100%; max-width: 560px; padding: 10px 16px 0; }
+.fitbtn .dot.run { background: #e0a800; }
+.fitbtn:disabled { opacity: .45; }
 /* bag */
 .bagsec h4 { margin: 12px 0 2px; font-size: 14px; color: var(--mut); font-weight: 500; }
 .bagitem { border-bottom: 1px solid var(--line); }

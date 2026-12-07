@@ -71,6 +71,8 @@ export type Trainer = {
   wild: number[]
   /** Real-workout bonus: claims made on day `d`, and keys of workouts already claimed. */
   fit: { d: string; n: number; keys: string[] }
+  /** Coin-run minigame: coins paid out on day `d`, and the best distance in metres. */
+  runner: { d: string; coins: number; best: number }
 }
 
 export type Game = { v: 1; trainer: Trainer; mons: Mon[]; saved: number }

@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#a9dcff"/><ellipse cx="256" cy="440" rx="200" ry="70" fill="#6cc25e"/><ellipse cx="150" cy="190" rx="36" ry="72" transform="rotate(-28 150 190)" fill="#ff9140"/><ellipse cx="362" cy="190" rx="36" ry="72" transform="rotate(28 362 190)" fill="#ff9140"/><ellipse cx="256" cy="300" rx="160" ry="146" fill="#ff9140"/><ellipse cx="256" cy="350" rx="96" ry="70" fill="#fff3d9"/><ellipse cx="202" cy="276" rx="18" ry="24" fill="#1b2731"/><ellipse cx="310" cy="276" rx="18" ry="24" fill="#1b2731"/><circle cx="208" cy="268" r="7" fill="#fff"/><circle cx="316" cy="268" r="7" fill="#fff"/><ellipse cx="160" cy="320" rx="24" ry="13" fill="#ff6b6b" opacity=".5"/><ellipse cx="352" cy="320" rx="24" ry="13" fill="#ff6b6b" opacity=".5"/><path d="M234 320q22 22 44 0" fill="none" stroke="#1b2731" stroke-width="10" stroke-linecap="round"/><path d="M400 96l14 30 30 14-30 14-14 30-14-30-30-14 30-14z" fill="#ffc93c"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#24344d"/><stop offset="1" stop-color="#121a28"/></linearGradient></defs>
+  <rect width="100" height="100" rx="22" fill="url(#b)"/>
+  <circle cx="50" cy="50" r="37.5" fill="#1b1b1f"/>
+  <path d="M16 50a34 34 0 0 1 68 0z" fill="#ee1c25"/>
+  <path d="M16 50a34 34 0 0 0 68 0z" fill="#fff"/>
+  <rect x="16" y="46" width="68" height="8" fill="#1b1b1f"/>
+  <circle cx="50" cy="50" r="12.5" fill="#1b1b1f"/>
+  <circle cx="50" cy="50" r="8" fill="#fff"/>
+  <circle cx="50" cy="50" r="4.5" fill="none" stroke="#c9ccd3" stroke-width="1.2"/>
+</svg>

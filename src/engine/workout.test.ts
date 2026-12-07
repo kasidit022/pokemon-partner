@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newGame } from './engine'
-import { FIT } from './tuning'
+import { FIT, RUNNER } from './tuning'
+import { applyRunner, runnerLeft, runnerReward } from './runner'
 import { applyClaim, canClaim, claimsLeft, complete, parseWorkout, rollReward, workoutPoints, workoutTier } from './workout'
 
 // Real OCR output (tesseract.js, eng) of the three sample screenshots, noise included; place names removed.
@@ -140,5 +141,29 @@ describe('claims', () => {
   it('refuses very short workouts', () => {
     const g = newGame('t', 25, NOON)
     expect(canClaim(g.trainer, { min: 2, kcal: 20, km: 0, kind: 'walk' }, '', NOON)).toBe('short')
+  })
+})
+
+describe('coin-run minigame', () => {
+  it('pays collected coins up to the daily cap and tracks the best distance', () => {
+    const g = newGame('t', 25, NOON)
+    const r1 = runnerReward(g.trainer, 40, 200, NOON)
+    expect(r1).toMatchObject({ coins: 40, capped: false, exp: 24, sta: 6, bond: RUNNER.bond, best: true })
+    applyRunner(g.trainer, r1, 200, NOON)
+    expect(g.trainer.coins).toBe(340)
+    expect(runnerLeft(g.trainer, NOON)).toBe(RUNNER.coinsPerDay - 40)
+    const r2 = runnerReward(g.trainer, 500, 5000, NOON)
+    expect(r2.coins).toBe(RUNNER.coinsPerDay - 40)
+    expect(r2.capped).toBe(true)
+    expect(r2.exp).toBe(RUNNER.expMax)
+    expect(r2.sta).toBe(RUNNER.staMax)
+    applyRunner(g.trainer, r2, 5000, NOON)
+    expect(g.trainer.runner.best).toBe(5000)
+    expect(runnerReward(g.trainer, 10, 100, NOON)).toMatchObject({ coins: 0, capped: true, best: false })
+    expect(runnerLeft(g.trainer, NOON + 864e5)).toBe(RUNNER.coinsPerDay)
+  })
+  it('gives no bond for a run that ends at once', () => {
+    const g = newGame('t', 25, NOON)
+    expect(runnerReward(g.trainer, 0, 5, NOON).bond).toBe(0)
   })
 })

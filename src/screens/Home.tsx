@@ -10,6 +10,8 @@ import { Bar, Coin, Hearts, Sheet, Sprite, mmss, useNow } from '../components/co
 import { claimsLeft } from '../engine/workout'
 import FitSheet from './Fit'
 import BagSheet from './Bag'
+import Runner from './Runner'
+import { runnerLeft } from '../engine/runner'
 
 type Fx = { id: number; glyph: string; color: string; left: number; bottom: number; dx: number; delay: number }
 
@@ -152,6 +154,7 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
   const m = E.activeMon(g)
   const [sheet, setSheet] = useState<'' | 'feed' | 'med' | 'punch' | 'walk' | 'fit' | 'bag' | 'result'>('')
   const [result, setResult] = useState('')
+  const [run, setRun] = useState(false)
   const t = g.trainer
   const sp = E.sp(m.sp)
   const n = m.lv >= 100 ? 1 : m.exp / T.expToNext(m.lv)
@@ -245,6 +248,21 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
         ))}
       </section>
 
+      <button className="card fitbtn" onClick={() => setRun(true)} disabled={!!m.act}>
+        <span className="dot run">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="7" fill="none" stroke="#fff" strokeWidth="2.2" />
+            <path d="M12 8.5v7M10 10.5h3a1.25 1.25 0 0 1 0 2.5h-2a1.25 1.25 0 0 0 0 2.5h3" stroke="#fff" strokeWidth="1.6" fill="none" />
+          </svg>
+        </span>
+        <span>
+          มินิเกม วิ่งเก็บเหรียญ
+          <small>
+            กระโดดข้ามสิ่งกีดขวาง เก็บเหรียญ · สถิติ {t.runner.best} ม. · วันนี้รับได้อีก {runnerLeft(t)} เหรียญ
+          </small>
+        </span>
+      </button>
+
       <button className="card fitbtn" onClick={() => setSheet('fit')}>
         <span className="dot">
           <svg viewBox="0 0 24 24">
@@ -313,6 +331,7 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
       <WalkSheet open={sheet === 'walk'} onDone={showResult} onClose={() => setSheet('')} />
       <PunchSheet open={sheet === 'punch'} onClose={() => setSheet('')} />
       <FitSheet open={sheet === 'fit'} onClose={() => setSheet('')} />
+      <Runner open={run} onClose={() => setRun(false)} />
       <BagSheet open={sheet === 'bag'} onClose={() => setSheet('')} onEvolve={onEvolveMon} />
 
       <Sheet open={sheet === 'result'} title="เสร็จแล้ว!" onClose={() => setSheet('')}>

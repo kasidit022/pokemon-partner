@@ -12,16 +12,16 @@ export const DECAY = {
 
 export const TRAIN_MIN = { energy: 15, hunger: 15 }
 
-export const PET = { mood: 5, exp: 1, bond: 2, bondPerDay: 20, maxPerDay: 30 }
+export const PET = { mood: 5, exp: 1, bond: 4, bondPerDay: 20, maxPerDay: 30 }
 
-export const MED = { mind: 12, exp: 8, bond: 3, mood: 4, energy: 2, finishBond: 5, coins: 2, options: [1, 3, 5, 10] }
+export const MED = { mind: 12, exp: 8, bond: 6, mood: 4, energy: 2, finishBond: 10, coins: 2, options: [1, 3, 5, 10] }
 
-export const PUNCH = { seconds: 15, strPerHit: 0.6, expPerHit: 0.35, expBase: 5, bond: 3, energy: 12, hunger: 8, mood: 5, hitsPerCoin: 5, buffMult: 1.5 }
+export const PUNCH = { seconds: 15, strPerHit: 0.6, expPerHit: 0.35, expBase: 5, bond: 6, energy: 12, hunger: 8, mood: 5, hitsPerCoin: 5, buffMult: 1.5 }
 
 export const WALK = {
   maxMinutes: 120,
-  walk: { sta: 6, str: 0, exp: 5, bond: 2, energy: 0.7, hunger: 0.5, mood: 1, coins: 2 },
-  run: { sta: 10, str: 2, exp: 8, bond: 2, energy: 1.4, hunger: 0.8, mood: 1, coins: 3 },
+  walk: { sta: 6, str: 0, exp: 5, bond: 4, energy: 0.7, hunger: 0.5, mood: 1, coins: 2 },
+  run: { sta: 10, str: 2, exp: 8, bond: 4, energy: 1.4, hunger: 0.8, mood: 1, coins: 3 },
   encounterEveryMin: 10,
   encounterChance: 0.75,
 }
@@ -58,8 +58,8 @@ export const FIT = {
   pointsPerMin: 2,
   expPerPoint: 0.8,
   coinsPerPoint: 0.2,
-  bondPerMin: 0.5,
-  bondMax: 40,
+  bondPerMin: 1,
+  bondMax: 80,
   staPerMin: 3,
   strPerMinRun: 0.5,
   strPerMinOther: 1.5,
@@ -72,8 +72,34 @@ export const FIT = {
   ] as { from: number; name: string; rolls: number; egg: number; table: Record<string, number> }[],
 }
 
+// Coin-run minigame. Each run costs energy and hunger, and coins from it are capped per day,
+// so it stays a side activity next to real training.
+export const RUNNER = {
+  energy: 8,
+  hunger: 4,
+  mood: 6,
+  coinValue: 1,
+  coinsPerDay: 150,
+  expPerMeter: 0.12,
+  expMax: 60,
+  staPerMeter: 0.03,
+  staMax: 15,
+  bond: 2,
+  minMeters: 30,
+  // feel of the game (logical pixels and seconds)
+  gravity: 1900,
+  jump: 600,
+  doubleJump: 470,
+  speedStart: 185,
+  speedMax: 430,
+  accel: 4.5,
+  pxPerMeter: 20,
+}
+
 export const START ={ coins: 300, inv: { pokeball: 5, protein: 2, sweet: 2 } as Record<string, number> }
 
-export const expToNext = (lv: number) => 20 + lv * lv * 4
+// Speed dials: FEED is what one meal gives; expToNext is the level curve (halved from 20 + lv² × 4 so levels come twice as fast).
+export const FEED = { exp: 2, bond: 2 }
+export const expToNext = (lv: number) => 10 + lv * lv * 2
 export const statLevel = (x: number) => Math.floor(Math.sqrt(x / 10)) + 1
 export const adoptLevel = (depth: number) => [5, 22, 36][depth] ?? 5
