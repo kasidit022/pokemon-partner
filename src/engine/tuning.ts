@@ -45,7 +45,34 @@ export const EGG_EVERY_STREAK = 7
 export const EGG_MINUTES = 60
 export const PARTY_MAX = 6
 
-export const START = { coins: 300, inv: { pokeball: 5, protein: 2, sweet: 2 } as Record<string, number> }
+// Real-workout bonus (screenshot of a Fitness / Strava summary). points = kcal × pointsPerKcal + minutes × pointsPerMin.
+// Each tier: reward rolls, egg chance, and the weights of what one roll can give ('coins' = jackpot, 'stone' = random stone).
+export const FIT = {
+  perDay: 2,
+  minMinutes: 5,
+  maxMinutes: 600,
+  maxKcal: 5000,
+  kcalPerMinGuess: 6,
+  remember: 120,
+  pointsPerKcal: 0.6,
+  pointsPerMin: 2,
+  expPerPoint: 0.8,
+  coinsPerPoint: 0.2,
+  bondPerMin: 0.5,
+  bondMax: 40,
+  staPerMin: 3,
+  strPerMinRun: 0.5,
+  strPerMinOther: 1.5,
+  jackpot: 60,
+  tiers: [
+    { from: 0, name: 'ขยับตัวเบาๆ', rolls: 1, egg: 0, table: { sweet: 5, pokeball: 4, protein: 2, coins: 1 } },
+    { from: 100, name: 'ออกกำลังดี', rolls: 1, egg: 0.03, table: { sweet: 4, pokeball: 4, protein: 3, greatball: 2, coins: 2 } },
+    { from: 200, name: 'ยอดเยี่ยม', rolls: 2, egg: 0.1, table: { protein: 4, pokeball: 3, greatball: 4, coins: 3, stone: 1.5 } },
+    { from: 350, name: 'สุดยอด!', rolls: 3, egg: 0.25, table: { protein: 3, greatball: 5, coins: 4, stone: 3, 'link-cable': 1 } },
+  ] as { from: number; name: string; rolls: number; egg: number; table: Record<string, number> }[],
+}
+
+export const START ={ coins: 300, inv: { pokeball: 5, protein: 2, sweet: 2 } as Record<string, number> }
 
 export const expToNext = (lv: number) => 20 + lv * lv * 4
 export const statLevel = (x: number) => Math.floor(Math.sqrt(x / 10)) + 1

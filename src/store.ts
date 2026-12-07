@@ -38,6 +38,7 @@ export function migrate(g: Game): Game {
   t.eggStreak ??= 0
   t.free ??= true
   t.sound ??= true
+  t.fit ??= { d: '', n: 0, keys: [] }
   for (const m of g.mons) {
     m.log ??= []
     m.act ??= null

@@ -1,6 +1,7 @@
 import { store, ui } from './store'
 import * as E from './engine/engine'
 import * as T from './engine/tuning'
+import * as W from './engine/workout'
 import { item } from './engine/items'
 import { line, TYPE_FX } from './engine/lines'
 import { beep, chime } from './media'
@@ -203,6 +204,31 @@ export function finishActivity(): string | null {
   if (walked) addEggProgress(walked)
   maybeGiveEgg()
   return summary
+}
+
+/** Claims the bonus for a real workout. Returns the reward, or why it was refused. */
+export function claimWorkout(w: W.Workout, hash: string): { reward: W.Reward } | { error: W.ClaimError } {
+  const g0 = store.get()
+  if (!g0) return { error: 'limit' }
+  const error = W.canClaim(g0.trainer, w, hash)
+  if (error) return { error }
+  const reward = W.rollReward(w)
+  store.update((g) => {
+    const m = E.activeMon(g)
+    E.tickMon(m)
+    W.applyClaim(g, w, hash, reward)
+    E.trained(g.trainer)
+    m.mood = E.clamp(m.mood + 10)
+    const ups = E.gain(m, { exp: reward.exp, bond: reward.bond, sta: reward.sta, str: reward.str })
+    E.log(m, `ออกกำลังกายจริง ${w.min} นาที · ${w.kcal} kcal (${T.FIT.tiers[reward.tier].name})`)
+    ui.say(line('walkDone', m.bond))
+    if (!m.sleeping && !m.act) ui.anim('hop', 1100)
+    ui.fx('★', '#ffc93c', 4 + reward.tier * 2)
+    chime([523, 659, 784, 1046].slice(0, 2 + reward.tier))
+    celebrateLevels(m, ups)
+  })
+  maybeGiveEgg()
+  return { reward }
 }
 
 export function punchResult(hits: number) {

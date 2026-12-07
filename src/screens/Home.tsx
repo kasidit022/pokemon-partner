@@ -7,6 +7,8 @@ import { line, TYPE_FX } from '../engine/lines'
 import { beep } from '../media'
 import * as A from '../actions'
 import { Bar, Coin, Hearts, Sheet, Sprite, mmss, useNow } from '../components/common'
+import { claimsLeft } from '../engine/workout'
+import FitSheet from './Fit'
 
 type Fx = { id: number; glyph: string; color: string; left: number; bottom: number; dx: number; delay: number }
 
@@ -148,7 +150,7 @@ const ICON: Record<string, JSX.Element> = {
 export default function Home({ goParty, onEvolve }: { goParty: () => void; onEvolve: () => void }) {
   const g = useGame()!
   const m = E.activeMon(g)
-  const [sheet, setSheet] = useState<'' | 'feed' | 'med' | 'punch' | 'walk' | 'result'>('')
+  const [sheet, setSheet] = useState<'' | 'feed' | 'med' | 'punch' | 'walk' | 'fit' | 'result'>('')
   const [result, setResult] = useState('')
   const t = g.trainer
   const sp = E.sp(m.sp)
@@ -243,6 +245,18 @@ export default function Home({ goParty, onEvolve }: { goParty: () => void; onEvo
         ))}
       </section>
 
+      <button className="card fitbtn" onClick={() => setSheet('fit')}>
+        <span className="dot">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 12h4l2-6 4 12 2-6h6" stroke="#fff" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+        <span>
+          ส่งผลออกกำลังกายจริง
+          <small>แคปจอจาก Fitness / Strava รับ EXP โบนัสและรางวัลสุ่ม · วันนี้เหลือ {claimsLeft(t)} ครั้ง</small>
+        </span>
+      </button>
+
       <section className="card train">
         <h2>
           ค่าการฝึก <span>{streak ? `ซ้อมต่อเนื่อง ${streak} วัน` : 'วันนี้ยังไม่ได้ซ้อม'}</span>
@@ -298,6 +312,7 @@ export default function Home({ goParty, onEvolve }: { goParty: () => void; onEvo
       <MedSheet open={sheet === 'med'} onDone={showResult} onClose={() => setSheet('')} />
       <WalkSheet open={sheet === 'walk'} onDone={showResult} onClose={() => setSheet('')} />
       <PunchSheet open={sheet === 'punch'} onClose={() => setSheet('')} />
+      <FitSheet open={sheet === 'fit'} onClose={() => setSheet('')} />
 
       <Sheet open={sheet === 'result'} title="เสร็จแล้ว!" onClose={() => setSheet('')}>
         <p className="result">{result}</p>

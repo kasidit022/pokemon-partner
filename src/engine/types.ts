@@ -69,6 +69,8 @@ export type Trainer = {
   eggs: Egg[]
   eggStreak: number
   wild: number[]
+  /** Real-workout bonus: claims made on day `d`, and keys of workouts already claimed. */
+  fit: { d: string; n: number; keys: string[] }
 }
 
 export type Game = { v: 1; trainer: Trainer; mons: Mon[]; saved: number }
