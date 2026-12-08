@@ -118,13 +118,13 @@ export function playerStats(m: Mon, bossSp: number) {
 }
 
 /* ---------- rewards ---------- */
-export type BossReward = { win: boolean; exp: number; coins: number; capped: boolean; str: number; bond: number; rank: number; encounter: number | null }
+export type BossReward = { win: boolean; exp: number; coins: number; capped: boolean; str: number; bond: number; rank: number; encounter: number | null; candy: number }
 
 export function bossReward(t: Trainer, win: boolean, progress: number, bossSp: number, now = Date.now(), rnd = Math.random): BossReward {
   const B = T.BOSS
   const rank = t.boss.rank
   const p = Math.max(0, Math.min(1, progress))
-  if (!win) return { win, exp: Math.round(B.loseExp * p), coins: 0, capped: false, str: Math.round(B.str * p * 0.5), bond: p >= 0.25 ? 1 : 0, rank, encounter: null }
+  if (!win) return { win, exp: Math.round(B.loseExp * p), coins: 0, capped: false, str: Math.round(B.str * p * 0.5), bond: p >= 0.25 ? 1 : 0, rank, encounter: null, candy: 0 }
   const paid = (t.boss.d === today(now) ? t.boss.n : 0) < B.paidWinsPerDay
   return {
     win,
@@ -135,6 +135,7 @@ export function bossReward(t: Trainer, win: boolean, progress: number, bossSp: n
     bond: B.bond,
     rank,
     encounter: !sp(bossSp).legend && rnd() < B.encounterChance ? rootOf(bossSp) : null,
+    candy: sp(bossSp).legend || rnd() < T.CANDY.bossChance + rank * T.CANDY.bossChancePerRank ? 1 : 0,
   }
 }
 
@@ -146,4 +147,5 @@ export function applyBoss(t: Trainer, r: BossReward, win: boolean, now = Date.no
   t.boss.wins++
   t.boss.rank = Math.min(T.BOSS.maxRank, t.boss.rank + 1)
   t.coins += r.coins
+  if (r.candy) t.inv['rare-candy'] = (t.inv['rare-candy'] ?? 0) + r.candy
 }

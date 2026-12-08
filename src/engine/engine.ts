@@ -160,6 +160,17 @@ export function gainParty(g: Game, m: Mon, x: Gain, now = Date.now()) {
   return { ups, others }
 }
 
+/** Uses one rare candy on `m`: one level up at once, the EXP it holds stays. False if there is none or it is at the top. */
+export function useCandy(g: Game, m: Mon, now = Date.now()) {
+  const inv = g.trainer.inv
+  if ((inv['rare-candy'] ?? 0) <= 0 || m.lv >= 100) return false
+  inv['rare-candy']--
+  m.lv++
+  if (m.lv >= 100) m.exp = 0
+  log(m, `กินแรร์แคนดี้ เลเวลอัปเป็น ${m.lv}`, now)
+  return true
+}
+
 export function log(m: Mon, x: string, now = Date.now()) {
   m.log.unshift({ t: now, x })
   if (m.log.length > 200) m.log.length = 200

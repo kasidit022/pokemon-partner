@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEX, gainParty, newGame, newMon, sp } from './engine'
+import { DEX, gainParty, newGame, newMon, sp, useCandy } from './engine'
 import { BOSS, CAMP, RATE } from './tuning'
 import { campError, campFee, campGains, collectCamp, sendToCamp } from './camp'
 import { applyBoss, bossReward, bossStats, pickBoss, playerStats, rootOf, typeMult } from './boss'
@@ -134,5 +134,30 @@ describe('boxing camp', () => {
     g.trainer.coins = 9999
     for (let i = 0; i < CAMP.slots; i++) expect(sendToCamp(g, extra[i], 1, NOON)).toBe(true)
     expect(campError(g, extra[CAMP.slots], 1)).toBe('full')
+  })
+})
+
+describe('rare candy', () => {
+  it('drops from a beaten boss by chance, always from a legendary one, never from a lost fight', () => {
+    const g = newGame('x', 1)
+    const t = g.trainer
+    expect(bossReward(t, true, 1, 3, Date.now(), () => 0).candy).toBe(1)
+    expect(bossReward(t, true, 1, 3, Date.now(), () => 0.99).candy).toBe(0)
+    expect(bossReward(t, true, 1, 150, Date.now(), () => 0.99).candy).toBe(1)
+    expect(bossReward(t, false, 0.9, 3, Date.now(), () => 0).candy).toBe(0)
+    applyBoss(t, bossReward(t, true, 1, 3, Date.now(), () => 0), true)
+    expect(t.inv['rare-candy']).toBe(1)
+  })
+  it('gives one level and keeps the EXP', () => {
+    const g = newGame('x', 1)
+    const m = g.mons[0]
+    m.exp = 7
+    expect(useCandy(g, m)).toBe(false)
+    g.trainer.inv['rare-candy'] = 2
+    expect(useCandy(g, m)).toBe(true)
+    expect([m.lv, m.exp, g.trainer.inv['rare-candy']]).toEqual([6, 7, 1])
+    m.lv = 100
+    expect(useCandy(g, m)).toBe(false)
+    expect(g.trainer.inv['rare-candy']).toBe(1)
   })
 })

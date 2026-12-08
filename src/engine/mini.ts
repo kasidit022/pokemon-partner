@@ -3,7 +3,7 @@ import type { Trainer } from './types'
 import * as T from './tuning'
 import { DEX, depth, pick, sp, today } from './engine'
 
-export type MiniReward = { coins: number; capped: boolean; exp: number; mind: number; bond: number }
+export type MiniReward = { coins: number; capped: boolean; exp: number; mind: number; bond: number; item?: string }
 
 /** Coins the small games can still pay out today. */
 export function miniLeft(t: Trainer, now = Date.now()) {
@@ -13,6 +13,8 @@ const paid = (t: Trainer, want: number, now: number) => {
   const coins = Math.min(Math.max(0, Math.floor(want)), miniLeft(t, now))
   return { coins, capped: coins < Math.floor(want) }
 }
+
+const candy = (chance: number, rnd: () => number) => (rnd() < chance ? { item: 'rare-candy' } : {})
 
 export function applyMini(t: Trainer, coins: number, now = Date.now()) {
   const d = today(now)
@@ -37,12 +39,12 @@ export function memoryDeck(pairs = T.MEMORY.pairs, rnd = Math.random) {
 }
 
 /** Pays by the pairs found; clearing the board adds a bonus and coins for the time left. */
-export function memoryReward(t: Trainer, pairs: number, secLeft: number, now = Date.now()): MiniReward & { clear: boolean } {
+export function memoryReward(t: Trainer, pairs: number, secLeft: number, now = Date.now(), rnd = Math.random): MiniReward & { clear: boolean } {
   const M = T.MEMORY
   pairs = Math.max(0, Math.min(M.pairs, Math.floor(pairs)))
   const clear = pairs >= M.pairs
   const want = pairs * M.coinsPerPair + (clear ? M.clearCoins + Math.floor(Math.max(0, secLeft) / M.secPerCoin) : 0)
-  return { ...paid(t, want, now), exp: pairs * M.expPerPair + (clear ? M.clearExp : 0), mind: pairs * M.mindPerPair, bond: pairs >= 2 ? M.bond : 0, clear }
+  return { ...paid(t, want, now), exp: pairs * M.expPerPair + (clear ? M.clearExp : 0), mind: pairs * M.mindPerPair, bond: pairs >= 2 ? M.bond : 0, clear, ...(clear ? candy(T.CANDY.memoryClear, rnd) : {}) }
 }
 
 /* ---------- guess the shadow ---------- */
@@ -54,7 +56,7 @@ export function shadowRound(not: number[] = [], rnd = Math.random) {
   return { sp: answer, options: shuffle([answer, ...others], rnd) }
 }
 
-export function shadowReward(t: Trainer, correct: number, now = Date.now()): MiniReward & { perfect: boolean; best: boolean } {
+export function shadowReward(t: Trainer, correct: number, now = Date.now(), rnd = Math.random): MiniReward & { perfect: boolean; best: boolean } {
   const S = T.SHADOW
   correct = Math.max(0, Math.min(S.rounds, Math.floor(correct)))
   const perfect = correct >= S.rounds
@@ -65,6 +67,7 @@ export function shadowReward(t: Trainer, correct: number, now = Date.now()): Min
     bond: correct >= 3 ? S.bond : 0,
     perfect,
     best: correct > t.mini.best,
+    ...(perfect ? candy(T.CANDY.shadowPerfect, rnd) : {}),
   }
 }
 
@@ -85,6 +88,7 @@ export function rollFish(rnd = Math.random): Catch {
   const r = rnd()
   if (r < F.monChance) return { kind: 'mon', sp: pick(fishPool(), rnd) }
   if (r < F.monChance + F.coinChance) return { kind: 'coins', n: F.coins[0] + Math.floor(rnd() * (F.coins[1] - F.coins[0] + 1)) }
+  if (rnd() < T.CANDY.fish) return { kind: 'item', id: 'rare-candy' }
   return { kind: 'item', id: F.items[Math.floor(rnd() * F.items.length)] }
 }
 

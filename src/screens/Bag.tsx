@@ -8,6 +8,7 @@ import { Sheet, Thumb } from '../components/common'
 const GROUPS: [Item['group'], string][] = [
   ['food', 'อาหาร'],
   ['ball', 'บอล'],
+  ['boost', 'ของพิเศษ'],
   ['evo', 'ไอเทมวิวัฒนาการ'],
 ]
 
@@ -32,6 +33,13 @@ export default function BagSheet({ open, onClose, onEvolve }: { open: boolean; o
     const ok = A.feed(i.id)
     setMsg(ok ? `${E.displayName(active)} กิน${i.name}แล้ว` : `${E.displayName(active)} ยังกินตอนนี้ไม่ได้ (อิ่มอยู่หรือกำลังหลับ)`)
   }
+
+  const candy = (id: string) => {
+    if (!A.useCandy(id)) return
+    const m = g.mons.find((x) => x.id === id)!
+    setMsg(`${E.displayName(m)} เลเวลอัปเป็น Lv.${m.lv}${E.eligibleEvos(m, inv).length ? ' · พร้อมวิวัฒนาการแล้ว!' : ''}`)
+  }
+  const byParty = [...g.mons].sort((a, b) => Number(b.id === active.id) - Number(a.id === active.id) || Number(b.loc === 'party') - Number(a.loc === 'party') || b.lv - a.lv)
 
   return (
     <Sheet open title="กระเป๋า" onClose={onClose}>
@@ -58,12 +66,27 @@ export default function BagSheet({ open, onClose, onEvolve }: { open: boolean; o
                         ให้กิน
                       </button>
                     )}
-                    {gid === 'evo' && (
+                    {(gid === 'evo' || gid === 'boost') && (
                       <button className="buy use" onClick={() => setOpenId(openId === i.id ? '' : i.id)}>
                         {openId === i.id ? 'ปิด' : 'ใช้'}
                       </button>
                     )}
                   </div>
+                  {gid === 'boost' && openId === i.id && (
+                    <div className="bagusers">
+                      {byParty.map((mon) => (
+                        <button key={mon.id} className="opt evoopt baguser" disabled={mon.lv >= 100} onClick={() => candy(mon.id)}>
+                          <Thumb id={mon.sp} shiny={mon.shiny} />
+                          <span>
+                            {E.displayName(mon)}
+                            <small>
+                              {mon.lv >= 100 ? 'Lv.100 เต็มแล้ว' : `Lv.${mon.lv} → Lv.${mon.lv + 1} · ${mon.loc === 'pc' ? 'อยู่ในกล่อง PC' : 'อยู่ในปาร์ตี้'}`}
+                            </small>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   {gid === 'evo' && openId === i.id && (
                     <div className="bagusers">
                       {users.length === 0 && (

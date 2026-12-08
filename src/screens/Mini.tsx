@@ -38,6 +38,12 @@ function Loot({ r, extra }: { r: M.MiniReward; extra?: ReactNode }) {
   return (
     <ul className="loot">
       {extra}
+      {r.item && (
+        <li className="drop">
+          <span>ได้{itemName(r.item)}!</span>
+          <b>+1</b>
+        </li>
+      )}
       <li>
         <span>เหรียญ{r.capped ? ` (ครบโควตามินิเกมวันนี้ ${T.MINI.coinsPerDay})` : ''}</span>
         <b>

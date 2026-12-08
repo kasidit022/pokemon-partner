@@ -875,6 +875,12 @@ export default function Boss({ open, onClose }: { open: boolean; onClose: () => 
                   +{reward.str} · +{reward.bond}
                 </b>
               </li>
+              {reward.candy > 0 && (
+                <li className="drop">
+                  <span>บอสดรอปแรร์แคนดี้!</span>
+                  <b>+{reward.candy}</b>
+                </li>
+              )}
               {reward.encounter && (
                 <li className="drop">
                   <span>{E.sp(reward.encounter).en} โผล่มาให้จับ!</span>

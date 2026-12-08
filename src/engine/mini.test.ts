@@ -77,3 +77,18 @@ describe('the shared coin cap', () => {
     expect(miniLeft(t, NOON + 864e5)).toBe(MINI.coinsPerDay)
   })
 })
+
+describe('rare candy from the small games', () => {
+  const t = newGame('x', 1, NOON).trainer
+  it('can drop only for a cleared board or a perfect quiz', () => {
+    expect(memoryReward(t, MEMORY.pairs, 0, NOON, () => 0).item).toBe('rare-candy')
+    expect(memoryReward(t, MEMORY.pairs, 0, NOON, () => 0.99).item).toBeUndefined()
+    expect(memoryReward(t, MEMORY.pairs - 1, 0, NOON, () => 0).item).toBeUndefined()
+    expect(shadowReward(t, SHADOW.rounds, NOON, () => 0).item).toBe('rare-candy')
+    expect(shadowReward(t, SHADOW.rounds - 1, NOON, () => 0).item).toBeUndefined()
+  })
+  it('is sometimes on the fishing line', () => {
+    const seq = [0.99, 0]
+    expect(rollFish(() => seq.shift()!)).toEqual({ kind: 'item', id: 'rare-candy' })
+  })
+})

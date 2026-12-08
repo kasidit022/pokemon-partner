@@ -232,6 +232,17 @@ export const FISH = {
   items: ['pokeball', 'sweet', 'protein'],
 }
 
+// Rare candy: one level at once. Bought in the shop (price in items.ts), dropped by a beaten boss
+// (always by a legendary one), and now and then by the small games.
+export const CANDY = {
+  bossChance: 0.25,
+  bossChancePerRank: 0.01,
+  memoryClear: 0.15,
+  shadowPerfect: 0.25,
+  // share of the item catches in fishing that are a candy
+  fish: 0.2,
+}
+
 export const START ={ coins: 300, inv: { pokeball: 5, protein: 2, sweet: 2 } as Record<string, number> }
 
 // Speed dials: FEED is what one meal gives; expToNext is the level curve (halved from 20 + lv² × 4 so levels come twice as fast).

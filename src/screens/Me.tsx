@@ -6,7 +6,7 @@ import { clearSprites, downloadAll } from '../media'
 import Farm from './Farm'
 import * as Camp from '../engine/camp'
 import * as T from '../engine/tuning'
-import { mmss, useNow } from '../components/common'
+import { mmss, Sheet, Thumb, useNow } from '../components/common'
 
 declare const __APP_VERSION__: string
 
@@ -18,6 +18,11 @@ export default function Me() {
   const [armed, setArmed] = useState(false)
   const [usage, setUsage] = useState('')
   const away = Camp.inCamp(g)
+  const [campOpen, setCampOpen] = useState(false)
+  const [campMon, setCampMon] = useState('')
+  const [campMsg, setCampMsg] = useState('')
+  const canGo = g.mons.filter((m) => m.id !== t.active && !m.camp && !m.act).sort((a, b) => Number(b.loc === 'party') - Number(a.loc === 'party') || b.lv - a.lv)
+  const full = away.length >= T.CAMP.slots
   const now = useNow(1000, away.length > 0)
   const owned = new Set(g.mons.map((m) => m.sp)).size
 
@@ -66,9 +71,22 @@ export default function Me() {
         <h4 className="camphead">
           ค่ายมวย <span className="sub">{away.length}/{T.CAMP.slots} ที่</span>
         </h4>
-        {away.length === 0 ? (
-          <p className="hint">ยังไม่มีใครไปฝึก เปิดหน้าปาร์ตี้ แตะตัวที่ไม่ใช่คู่หูหลัก แล้วเลือกส่งเข้าค่ายมวย</p>
-        ) : (
+        <p className="hint">
+          ส่งตัวที่ไม่ใช่คู่หูหลักไปฝึกเองตามเวลาจริง ปิดแอปได้ ชั่วโมงละ EXP +{T.CAMP.expPerHour} · พลังหมัด +{T.CAMP.strPerHour} · ความอึด +{T.CAMP.staPerHour}
+        </p>
+        <button
+          className="btn red"
+          disabled={full}
+          onClick={() => {
+            setCampMon('')
+            setCampMsg('')
+            setCampOpen(true)
+          }}
+        >
+          {full ? `ค่ายเต็มแล้ว (${T.CAMP.slots} ที่)` : 'ส่งเข้าค่ายมวย'}
+        </button>
+        {campMsg && !campOpen && <p className="toastline">{campMsg}</p>}
+        {away.length === 0 ? null : (
           away.map((m) => {
             const c = Camp.campGains(m, now)
             return (
@@ -84,7 +102,7 @@ export default function Me() {
                   onClick={() =>
                     store.update(() => {
                       const r = Camp.collectCamp(m)
-                      setMsg(`${E.displayName(m)} กลับมาแล้ว: EXP +${r.exp}${r.ups ? ` · เลเวล ${m.lv}` : ''}`)
+                      setCampMsg(`${E.displayName(m)} กลับมาแล้ว: EXP +${r.exp}${r.ups ? ` · เลเวล ${m.lv}` : ''}`)
                     })
                   }
                 >
@@ -95,6 +113,47 @@ export default function Me() {
           })
         )}
       </section>
+      <Sheet open={campOpen} title="ส่งเข้าค่ายมวย" onClose={() => setCampOpen(false)}>
+        {campMsg && <p className="toastline">{campMsg}</p>}
+        {canGo.length === 0 && <p className="hint">ยังไม่มีตัวที่ส่งได้ คู่หูหลักไปค่ายไม่ได้ ต้องมีโปเกมอนตัวอื่นที่ว่างอยู่ก่อน</p>}
+        <div className="opts">
+          {canGo.map((m) => (
+            <div key={m.id} className="bagusers" style={{ gridColumn: '1 / -1' }}>
+              <button className="opt evoopt baguser" onClick={() => setCampMon(campMon === m.id ? '' : m.id)}>
+                <Thumb id={m.sp} shiny={m.shiny} />
+                <span>
+                  {E.displayName(m)}
+                  <small>
+                    Lv.{m.lv} · {m.loc === 'pc' ? 'อยู่ในกล่อง PC' : 'อยู่ในปาร์ตี้'} · {campMon === m.id ? 'เลือกเวลาด้านล่าง' : 'แตะเพื่อเลือก'}
+                  </small>
+                </span>
+              </button>
+              {campMon === m.id && (
+                <div className="opts camp">
+                  {T.CAMP.hours.map((h) => (
+                    <button
+                      key={h}
+                      className="opt"
+                      disabled={t.coins < Camp.campFee(h)}
+                      onClick={() => {
+                        const why = Camp.campError(g, m, h)
+                        if (why) return setCampMsg(why === 'coins' ? 'เหรียญไม่พอ' : why === 'full' ? 'ค่ายเต็มแล้ว' : 'ตัวนี้ยังไปไม่ได้ตอนนี้')
+                        store.update((gg) => void Camp.sendToCamp(gg, m, h))
+                        setCampMsg(`ส่ง ${E.displayName(m)} เข้าค่ายมวย ${h} ชั่วโมงแล้ว`)
+                        setCampOpen(false)
+                      }}
+                    >
+                      {h} ชม.
+                      <small>{Camp.campFee(h)} เหรียญ</small>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+        <p className="hint">มีเหรียญ {t.coins} · ค่ายรับได้ {T.CAMP.slots} ตัว (ตอนนี้ {away.length})</p>
+      </Sheet>
       <h2 className="title">เทรนเนอร์</h2>
       <section className="card">
         <label className="field">

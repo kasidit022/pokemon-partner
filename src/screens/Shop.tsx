@@ -8,6 +8,7 @@ import BagSheet from './Bag'
 const GROUPS: [string, string][] = [
   ['food', 'อาหาร'],
   ['ball', 'บอล'],
+  ['boost', 'ของพิเศษ'],
   ['evo', 'ไอเทมวิวัฒนาการ'],
 ]
 
@@ -30,7 +31,7 @@ export default function Shop({ onEvolve }: { onEvolve: (monId: string) => void }
       <h2 className="title shoptitle">
         ร้านค้า <Coin n={t.coins} />
       </h2>
-      <p className="hint">ได้เหรียญจากการนั่งสมาธิ เดิน/วิ่ง ชกกระสอบ และส่งผลออกกำลังกายจริง · เบอร์รี่กับข้าวปั้นให้ฟรีไม่จำกัด</p>
+      <p className="hint">ได้เหรียญจากการนั่งสมาธิ เดิน/วิ่ง ชกกระสอบ และส่งผลออกกำลังกายจริง · เบอร์รี่กับข้าวปั้นให้ฟรีไม่จำกัด · แรร์แคนดี้ยังดรอปจากบอสและมินิเกมด้วย</p>
       <button className="btn bagopen" onClick={() => setBag(true)}>
         เปิดกระเป๋าเพื่อใช้ของที่ซื้อ
       </button>

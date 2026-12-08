@@ -431,6 +431,7 @@ export function miniResult<R extends M.MiniReward>(kind: 'memory' | 'shadow' | '
     M.applyMini(g.trainer, r.coins)
     if (kind === 'shadow' && score !== undefined) g.trainer.mini.best = Math.max(g.trainer.mini.best, score)
     if (got?.kind === 'item') g.trainer.inv[got.id] = (g.trainer.inv[got.id] ?? 0) + 1
+    if (r.item) g.trainer.inv[r.item] = (g.trainer.inv[r.item] ?? 0) + 1
     m.energy = E.clamp(m.energy - C.energy)
     m.hunger = E.clamp(m.hunger - C.hunger)
     m.mood = E.clamp(m.mood + C.mood)
@@ -440,6 +441,22 @@ export function miniResult<R extends M.MiniReward>(kind: 'memory' | 'shadow' | '
     celebrateLevels(m, ups)
   })
   return r
+}
+
+/** Feeds a rare candy to any owned partner: one level up at once. */
+export function useCandy(monId: string) {
+  let ok = false
+  store.update((g) => {
+    const m = g.mons.find((x) => x.id === monId)
+    if (!m || !E.useCandy(g, m)) return
+    ok = true
+    chime([660, 880, 1046])
+    if (m.id !== g.trainer.active) return
+    ui.anim('lvup', 1200)
+    ui.say(`${line('up', m.bond)} Lv.${m.lv}`)
+    ui.fx('★', '#ffc93c', 6)
+  })
+  return ok
 }
 
 /** The beaten boss's kind turns up to be caught. */
