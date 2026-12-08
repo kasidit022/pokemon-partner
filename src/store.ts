@@ -43,6 +43,7 @@ export function migrate(g: Game): Game {
   t.runner ??= { d: '', coins: 0, best: 0 }
   t.boss ??= { d: '', n: 0, wins: 0, rank: 0 }
   t.share ??= true
+  t.mini ??= { d: '', coins: 0, best: 0 }
   for (const m of g.mons) {
     m.log ??= []
     m.act ??= null

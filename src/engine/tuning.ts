@@ -114,6 +114,11 @@ export const RUNNER = {
   pxPerMeter: 20,
   // lives: a hit costs one and makes the partner untouchable for a moment; a lost life grows back after regenSec without a hit
   lives: 3,
+  // hearts picked up at full health stack above the three, up to livesMax; only the first three grow back
+  livesMax: 5,
+  // dash: collected coins charge a gauge; when it is full the dash button fires a short boost
+  dashCoins: 90,
+  dashSec: 2.5,
   invSec: 1.5,
   regenSec: 15,
   regenPerMeter: 0.02,
@@ -160,6 +165,17 @@ export const BOSS = {
   chargePerHit: 2.2,
   chargePerMindLv: 0.06,
   specialDmg: 170,
+  // the gauge keeps charging past full: at overMax the special is released at overDmg times the damage
+  overMax: 200,
+  overDmg: 2.4,
+  // every dropEvery of its HP the boss lost, an energy orb falls: it charges the gauge and triples the shots for powerSec
+  dropEvery: 0.12,
+  orbCharge: 12,
+  powerSec: 4,
+  sideDmg: 0.3,
+  dropSpeed: 115,
+  // a heart falls at each new phase, and instead of every heartEvery-th orb
+  heartEvery: 4,
   // boss
   hp: 1150,
   hpPerRank: 110,
@@ -190,6 +206,30 @@ export const CAMP = {
   strPerHour: 40,
   staPerHour: 25,
   hungerPerHour: 6,
+}
+
+// Small games (memory cards, guess the shadow, fishing): cheap to play; their coins share one daily cap.
+export const MINI = { coinsPerDay: 120 }
+export const MEMORY = { energy: 4, hunger: 2, mood: 6, pairs: 8, seconds: 60, mindPerPair: 3, expPerPair: 3, coinsPerPair: 1, clearExp: 12, clearCoins: 4, secPerCoin: 6, bond: 3 }
+export const SHADOW = { energy: 3, hunger: 2, mood: 5, rounds: 10, seconds: 6, mind: 2, exp: 3, coins: 1, perfectCoins: 5, bond: 3 }
+// Fishing: wait for the bite, strike within biteSec, then keep the fish inside the zone until the line is in.
+export const FISH = {
+  energy: 5,
+  hunger: 3,
+  mood: 6,
+  waitSec: [1.5, 4.5],
+  biteSec: 0.9,
+  zone: 0.3,
+  fill: 0.17,
+  drain: 0.2,
+  start: 0.3,
+  exp: 10,
+  missExp: 2,
+  bond: 3,
+  monChance: 0.55,
+  coinChance: 0.3,
+  coins: [8, 20],
+  items: ['pokeball', 'sweet', 'protein'],
 }
 
 export const START ={ coins: 300, inv: { pokeball: 5, protein: 2, sweet: 2 } as Record<string, number> }

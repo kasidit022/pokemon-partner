@@ -5,6 +5,7 @@ import * as W from './engine/workout'
 import * as R from './engine/runner'
 import * as P from './engine/play'
 import * as B from './engine/boss'
+import * as M from './engine/mini'
 import { item } from './engine/items'
 import { line, TYPE_FX, WISH } from './engine/lines'
 import { beep, chime } from './media'
@@ -415,6 +416,30 @@ export function bossResult(win: boolean, progress: number, bossSp: number): B.Bo
     out = r
   })
   return out
+}
+
+const MINI_COST = { memory: T.MEMORY, shadow: T.SHADOW, fish: T.FISH }
+const MINI_TH = { memory: 'จับคู่การ์ด', shadow: 'ทายเงา', fish: 'ตกปลา' }
+
+/** Pays out a finished small game. `played` is false when it was left before anything happened: then it costs nothing. */
+export function miniResult<R extends M.MiniReward>(kind: 'memory' | 'shadow' | 'fish', r: R, played = true, got?: M.Catch | null, score?: number): R {
+  if (!played) return r
+  store.update((g) => {
+    const m = E.activeMon(g)
+    E.tickMon(m)
+    const C = MINI_COST[kind]
+    M.applyMini(g.trainer, r.coins)
+    if (kind === 'shadow' && score !== undefined) g.trainer.mini.best = Math.max(g.trainer.mini.best, score)
+    if (got?.kind === 'item') g.trainer.inv[got.id] = (g.trainer.inv[got.id] ?? 0) + 1
+    m.energy = E.clamp(m.energy - C.energy)
+    m.hunger = E.clamp(m.hunger - C.hunger)
+    m.mood = E.clamp(m.mood + C.mood)
+    const w = r.bond > 0 ? wishBonus(g, m, 'game') : { exp: 0, bond: 0 }
+    const ups = E.gainParty(g, m, { exp: r.exp + w.exp, bond: r.bond + w.bond, mind: r.mind })
+    E.log(m, `มินิเกม${MINI_TH[kind]}`)
+    celebrateLevels(m, ups)
+  })
+  return r
 }
 
 /** The beaten boss's kind turns up to be caught. */

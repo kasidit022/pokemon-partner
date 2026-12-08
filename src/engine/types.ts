@@ -84,6 +84,8 @@ export type Trainer = {
   runner: { d: string; coins: number; best: number }
   /** Boss fights: wins paid in coins on day `d`, all wins, and the rank the next boss has. */
   boss: { d: string; n: number; wins: number; rank: number }
+  /** Small games: coins paid out on day `d` (one cap for all of them), and the best shadow-quiz score. */
+  mini: { d: string; coins: number; best: number }
   /** EXP share: the whole party gets the EXP the active partner earns. */
   share: boolean
 }

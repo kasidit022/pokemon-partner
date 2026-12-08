@@ -192,6 +192,54 @@ h4 { margin: 12px 0 8px; font-size: 16px; font-weight: 600; }
 .runhelp b { color: var(--ink); font-weight: 500; }
 .fitbtn .dot.run { background: #e0a800; }
 .fitbtn .dot.boss { background: #6f35fc; }
+/* small games */
+.gamegrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.gamegrid .act { min-height: 92px; }
+.gamegrid .act.wide { grid-column: span 3; grid-template-columns: auto 1fr; justify-items: start; text-align: left; column-gap: 12px; padding: 10px 14px; min-height: 64px; }
+.gamegrid .act.wide .dot { grid-row: span 2; width: 36px; height: 36px; }
+.gamegrid .act.wide .dot svg { width: 22px; height: 22px; }
+.gamehead { margin: 4px 2px 8px; font-size: 14px; font-weight: 500; color: var(--mut); }
+.runstat.warn { color: var(--red); }
+.minihero { height: 120px; display: grid; place-items: center; }
+.minihero img { height: 96px; }
+.memgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; max-width: 420px; margin: 4px auto 12px; }
+.memcard { aspect-ratio: 1; border: 0; border-radius: 14px; padding: 4px; background: repeating-linear-gradient(45deg, var(--red) 0 8px, #e2443c 8px 16px); box-shadow: 0 2px 0 #0002; display: grid; place-items: center; transition: transform .15s; }
+.memcard:active { transform: scale(.94); }
+.memcard.up { background: var(--card); box-shadow: inset 0 0 0 2px var(--line); }
+.memcard.ok { box-shadow: inset 0 0 0 3px var(--grn); opacity: .75; }
+.memcard img { width: 100%; height: 100%; object-fit: contain; }
+.shadowbox { position: relative; height: 200px; border-radius: 20px; background: #dfe9f6; overflow: hidden; display: grid; place-items: center; margin-bottom: 12px; }
+.shadowbox img { height: 170px; }
+.shadowbox img.dark { filter: brightness(0); opacity: .82; }
+.shadowbox i { position: absolute; left: 0; bottom: 0; height: 6px; background: var(--blu); }
+.shadowopts { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+.shadowopts .btn { padding: 0 8px; }
+.shadowopts .btn.right { background: var(--grn); color: #fff; }
+.shadowopts .btn.wrong { background: var(--red); color: #fff; }
+.pond { position: relative; width: 100%; max-width: 560px; height: min(46vh, 380px); overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; flex: none; }
+.pondsky { position: absolute; inset: 0 0 45% 0; background: linear-gradient(#8fd0ff, #e8f7ff); }
+.pondwater { position: absolute; inset: 55% 0 0 0; background: linear-gradient(#4aa3e0, #1f5f9e); }
+.pondbank { position: absolute; left: -10%; bottom: 40%; width: 55%; height: 60px; border-radius: 50% 50% 0 0; background: linear-gradient(var(--g1), var(--g2)); }
+.pondmon { position: absolute; left: 6%; bottom: 44%; width: 92px; height: 92px; pointer-events: none; }
+.pondmon img { width: 100%; height: 100%; object-fit: contain; object-position: bottom; transform: scaleX(-1); }
+.pondline { position: absolute; left: calc(6% + 80px); bottom: 34%; width: 34%; height: 24%; border-top: 2px solid #fff; border-right: 2px solid #fff; border-radius: 0 70% 0 0; opacity: .8; pointer-events: none; }
+.bobber { position: absolute; left: calc(40% + 72px); bottom: 31%; width: 16px; height: 16px; border-radius: 50%; background: linear-gradient(var(--red) 50%, #fff 50%); box-shadow: 0 0 0 1.5px #0003; animation: bob 1.6s ease-in-out infinite; }
+.pond.bite .bobber, .pond.reel .bobber { animation: tug .18s linear infinite; }
+@keyframes bob { 50% { transform: translateY(4px); } }
+@keyframes tug { 50% { transform: translateY(10px); } }
+.bite { position: absolute; left: calc(40% + 62px); bottom: calc(31% + 24px); width: 36px; height: 36px; border-radius: 50%; background: var(--gold); color: #3a2a00; font-size: 24px; font-weight: 700; display: grid; place-items: center; animation: glow .4s ease-in-out infinite; }
+.reelbar { position: absolute; right: 44px; top: 12px; bottom: 12px; width: 44px; border-radius: 14px; background: #0b2a4acc; box-shadow: inset 0 0 0 2px #fff8; overflow: hidden; }
+.reelzone { position: absolute; left: 3px; right: 3px; border-radius: 10px; background: #ffffff55; box-shadow: inset 0 0 0 2px #fff; }
+.reelzone.on { background: #5fe08a99; }
+.reelfish { position: absolute; left: 50%; width: 26px; height: 14px; margin: 0 0 -7px -13px; border-radius: 60% 40% 40% 60%; background: var(--gold); box-shadow: 0 0 0 1.5px #0005; }
+.reelprog { position: absolute; right: 16px; top: 12px; bottom: 12px; width: 14px; border-radius: 7px; background: #0b2a4acc; box-shadow: inset 0 0 0 2px #fff8; overflow: hidden; }
+.reelprog i { position: absolute; left: 0; right: 0; bottom: 0; background: var(--grn); }
+.pondcatch { position: absolute; left: calc(40% + 30px); bottom: 30%; width: 110px; height: 110px; animation: hop .6s ease-out; }
+.pondcatch img { width: 100%; height: 100%; object-fit: contain; }
+/* full once, and still charging towards the stronger release */
+.bossme.powered { filter: drop-shadow(0 0 6px var(--gold)); }
+.spbtn.over { border-color: var(--gold); background: color-mix(in srgb, var(--c) 75%, #000); }
+.spbtn.over i { background: var(--gold); opacity: .9; }
 /* boss-fight minigame */
 .bossgame .runfield { cursor: none; }
 .bossmon, .bossme { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; display: grid; place-items: center; }

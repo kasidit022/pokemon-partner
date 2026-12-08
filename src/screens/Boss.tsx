@@ -18,13 +18,14 @@ const C = T.BOSS
 type Shot = { x: number; y: number; vx: number; vy: number; dmg: number; charge: boolean }
 type Bul = { x: number; y: number; vx: number; vy: number; r: number; age: number; x0?: number; k?: number }
 type Pop = { x: number; y: number; t: number; s: string; c: string }
+type Drop = { x: number; y: number; kind: 'orb' | 'heart'; got: boolean }
 type Fx =
   | { kind: 'blast'; x: number; y: number }
   | { kind: 'boom'; x: number; y: number; t: number }
   | { kind: 'beam'; t: number }
   | { kind: 'spread'; t: number; n: number }
   | { kind: 'drain'; t: number }
-type Sfx = 'hit' | 'hurt' | 'special' | 'phase' | 'heal' | 'win'
+type Sfx = 'hit' | 'hurt' | 'special' | 'phase' | 'heal' | 'win' | 'orb'
 type Cfg = ReturnType<typeof B.playerStats> & ReturnType<typeof B.bossStats> & { p1: B.Pattern; p2: B.Pattern; color: string; bcolor: string }
 type World = {
   h: number
@@ -50,6 +51,11 @@ type World = {
   slow: number
   shield: number
   pops: Pop[]
+  drops: Drop[]
+  dropAt: number // share of the boss's HP lost at which the next orb falls
+  nDrops: number
+  power: number // seconds of triple shots left
+  over: number // damage multiplier of the special in flight
   shake: number
   dead: number
 }
@@ -80,6 +86,11 @@ const fresh = (h: number, hearts: number, bhp: number): World => ({
   slow: 0,
   shield: 0,
   pops: [],
+  drops: [],
+  dropAt: C.dropEvery,
+  nDrops: 0,
+  power: 0,
+  over: 1,
   shake: 0,
   dead: 0,
 })
@@ -113,10 +124,17 @@ function hurtBoss(w: World, d: number, c: Cfg, sfx: (s: Sfx) => void) {
   w.bhp -= d
   w.flash = 0.08
   const f = w.bhp / c.hp
+  while (1 - f >= w.dropAt && w.bhp > 0) {
+    w.dropAt += C.dropEvery
+    w.nDrops++
+    const heart = w.nDrops % C.heartEvery === 0 && w.hp < c.hearts
+    w.drops.push({ x: Math.max(24, Math.min(W - 24, w.bx + (Math.random() - 0.5) * 90)), y: BY + 30, kind: heart ? 'heart' : 'orb', got: false })
+  }
   const phase = f < C.phases[1] ? 2 : f < C.phases[0] ? 1 : 0
   if (phase > w.phase) {
     w.phase = phase
     w.shake = 0.4
+    w.drops.push({ x: w.bx, y: BY + 30, kind: 'heart', got: false })
     w.pops.push({ x: w.bx, y: BY + 70, t: 0, s: phase === 2 ? 'โกรธสุดขีด!' : 'เริ่มเอาจริง!', c: '255, 120, 120' })
     sfx('phase')
   }
@@ -124,6 +142,7 @@ function hurtBoss(w: World, d: number, c: Cfg, sfx: (s: Sfx) => void) {
     w.bhp = 0
     w.dead = 1.3
     w.bullets = []
+    w.drops = []
     w.aim = null
     sfx('win')
   }
@@ -132,8 +151,11 @@ function hurtBoss(w: World, d: number, c: Cfg, sfx: (s: Sfx) => void) {
 /** Fires the special if the gauge is full. */
 function special(w: World, c: Cfg, sfx: (s: Sfx) => void) {
   if (w.charge < 100 || w.dead > 0) return
-  w.charge = 0
-  const D = C.specialDmg * c.power * c.mult
+  const big = w.charge >= C.overMax
+  w.over = big ? C.overDmg : 1
+  w.charge = big ? 0 : w.charge - 100
+  const D = C.specialDmg * c.power * c.mult * w.over
+  if (big) w.pops.push({ x: w.px, y: py(w) - 60, t: 0, s: 'ชาร์จเต็มพิกัด!', c: '255, 201, 60' })
   const y = py(w)
   sfx('special')
   switch (c.special) {
@@ -147,7 +169,7 @@ function special(w: World, c: Cfg, sfx: (s: Sfx) => void) {
       w.fx = { kind: 'spread', t: 0, n: 3 }
       break
     case 'slow':
-      w.slow = 4
+      w.slow = big ? 6 : 4
       hurtBoss(w, D * 0.5, c, sfx)
       break
     case 'drain':
@@ -159,7 +181,7 @@ function special(w: World, c: Cfg, sfx: (s: Sfx) => void) {
       }
       break
     default:
-      w.shield = 5
+      w.shield = big ? 8 : 5
       hurtBoss(w, D * 0.4, c, sfx)
   }
 }
@@ -169,7 +191,7 @@ function step(w: World, dt: number, c: Cfg, sfx: (s: Sfx) => void): 'play' | 'wi
   w.t += dt
   const y = py(w)
   const bdt = dt * (w.slow > 0 ? 0.3 : 1)
-  for (const k of ['inv', 'shake', 'flash', 'slow', 'shield'] as const) w[k] = Math.max(0, w[k] - dt)
+  for (const k of ['inv', 'shake', 'flash', 'slow', 'shield', 'power'] as const) w[k] = Math.max(0, w[k] - dt)
   for (const p of w.pops) p.t += dt
   w.pops = w.pops.filter((p) => p.t < 0.9)
 
@@ -195,7 +217,31 @@ function step(w: World, dt: number, c: Cfg, sfx: (s: Sfx) => void): 'play' | 'wi
   if (w.fire <= 0) {
     w.fire = c.fireEvery
     w.shots.push({ x: w.px, y: y - 26, vx: 0, vy: -C.shotSpeed, dmg: c.dmg, charge: true })
+    if (w.power > 0)
+      for (const a of [-0.16, 0.16])
+        w.shots.push({ x: w.px, y: y - 26, vx: Math.sin(a) * C.shotSpeed, vy: -Math.cos(a) * C.shotSpeed, dmg: c.dmg * C.sideDmg, charge: false })
   }
+
+  // what the boss dropped falls straight down: walk under it to pick it up
+  for (const d of w.drops) {
+    d.y += C.dropSpeed * dt
+    if (Math.abs(d.x - w.px) > 26 || Math.abs(d.y - y) > 26) continue
+    d.got = true
+    if (d.kind === 'heart') {
+      if (w.hp < c.hearts) {
+        w.hp++
+        w.regen = 0
+      } else w.charge = Math.min(C.overMax, w.charge + C.orbCharge)
+      w.pops.push({ x: d.x, y: y - 40, t: 0, s: '+♥', c: '255, 90, 122' })
+      sfx('heal')
+    } else {
+      w.charge = Math.min(C.overMax, w.charge + C.orbCharge)
+      w.power = C.powerSec
+      w.pops.push({ x: d.x, y: y - 40, t: 0, s: 'ยิงสามทาง!', c: '255, 201, 60' })
+      sfx('orb')
+    }
+  }
+  w.drops = w.drops.filter((d) => !d.got && d.y < w.h + 20)
 
   // special in flight
   const fx = w.fx
@@ -207,7 +253,7 @@ function step(w: World, dt: number, c: Cfg, sfx: (s: Sfx) => void): 'play' | 'wi
       w.bullets = w.bullets.filter((b) => Math.hypot(b.x - w.bx, b.y - BY) > 160)
       w.fx = { kind: 'boom', x: w.bx, y: BY, t: 0.45 }
       w.shake = 0.3
-      hurtBoss(w, C.specialDmg * c.power * c.mult, c, sfx)
+      hurtBoss(w, C.specialDmg * c.power * c.mult * w.over, c, sfx)
     }
   } else if (fx?.kind === 'boom' || fx?.kind === 'drain') {
     fx.t -= dt
@@ -215,14 +261,14 @@ function step(w: World, dt: number, c: Cfg, sfx: (s: Sfx) => void): 'play' | 'wi
   } else if (fx?.kind === 'beam') {
     fx.t -= dt
     w.bullets = w.bullets.filter((b) => Math.abs(b.x - w.px) > 24 || b.y > y)
-    if (Math.abs(w.bx - w.px) < BR + 16) hurtBoss(w, C.specialDmg * c.power * c.mult * dt, c, sfx)
+    if (Math.abs(w.bx - w.px) < BR + 16) hurtBoss(w, C.specialDmg * c.power * c.mult * w.over * dt, c, sfx)
     if (fx.t <= 0) w.fx = null
   } else if (fx?.kind === 'spread') {
     fx.t -= dt
     if (fx.t <= 0) {
       for (let i = 0; i < 11; i++) {
         const a = -Math.PI / 2 + (i - 5) * 0.17
-        w.shots.push({ x: w.px, y: y - 26, vx: Math.cos(a) * C.shotSpeed, vy: Math.sin(a) * C.shotSpeed, dmg: (C.specialDmg * c.power * c.mult * 1.7) / 33, charge: false })
+        w.shots.push({ x: w.px, y: y - 26, vx: Math.cos(a) * C.shotSpeed, vy: Math.sin(a) * C.shotSpeed, dmg: (C.specialDmg * c.power * c.mult * w.over * 1.7) / 33, charge: false })
       }
       fx.n--
       fx.t = 0.16
@@ -261,7 +307,7 @@ function step(w: World, dt: number, c: Cfg, sfx: (s: Sfx) => void): 'play' | 'wi
     s.y += s.vy * dt
     if (Math.hypot(s.x - w.bx, s.y - BY) < BR) {
       s.y = -99
-      if (s.charge) w.charge = Math.min(100, w.charge + c.charge)
+      if (s.charge) w.charge = Math.min(C.overMax, w.charge + c.charge * (w.charge >= 100 ? 0.6 : 1))
       hurtBoss(w, s.dmg, c, sfx)
       sfx('hit')
     }
@@ -392,6 +438,28 @@ function draw(ctx: CanvasRenderingContext2D, w: World, c: Cfg) {
     ctx.fill()
   }
   for (const b of w.bullets) orb(ctx, b.x, b.y, b.r, c.bcolor)
+
+  for (const d of w.drops) {
+    const r = 11 + Math.sin(w.t * 9) * 1.5
+    ctx.strokeStyle = '#fff'
+    ctx.lineWidth = 2
+    ctx.fillStyle = d.kind === 'heart' ? '#ffe3ea' : '#fff3c4'
+    ctx.beginPath()
+    ctx.arc(d.x, d.y, r + 3, 0, 6.3)
+    ctx.fill()
+    ctx.stroke()
+    if (d.kind === 'heart') {
+      ctx.fillStyle = '#ff5a7a'
+      heart(ctx, d.x, d.y + 1, 15)
+      ctx.fill()
+    } else {
+      ctx.fillStyle = '#ffb81c'
+      ctx.beginPath()
+      for (const [dx, dy] of [[2, -9], [-5, 1], [-1, 1], [-3, 9], [5, -2], [1, -2]]) ctx.lineTo(d.x + dx, d.y + dy)
+      ctx.closePath()
+      ctx.fill()
+    }
+  }
 
   if (w.shield > 0) {
     ctx.strokeStyle = c.color
@@ -557,8 +625,10 @@ export default function Boss({ open, onClose }: { open: boolean; onClose: () => 
         b.style.opacity = String(1 - dying)
         b.style.filter = w.flash > 0 ? 'brightness(2.4)' : w.slow > 0 ? 'saturate(.4) brightness(1.2)' : ''
       }
-      if (gauge.current) gauge.current.style.width = w.charge + '%'
+      if (gauge.current) gauge.current.style.width = (w.charge > 100 ? ((w.charge - 100) / (C.overMax - 100)) * 100 : w.charge) + '%'
       spBtn.current?.classList.toggle('full', w.charge >= 100)
+      spBtn.current?.classList.toggle('over', w.charge > 100)
+      a?.classList.toggle('powered', w.power > 0)
     },
     [scale],
   )
@@ -575,6 +645,7 @@ export default function Boss({ open, onClose }: { open: boolean; onClose: () => 
     else if (s === 'special') chime([523, 784, 1046, 1568], 50, 'sawtooth')
     else if (s === 'phase') chime([330, 262, 196], 90, 'square')
     else if (s === 'heal') chime([659, 988], 90, 'sine')
+    else if (s === 'orb') chime([784, 1046, 1319], 60, 'square')
     else chime([523, 659, 784, 1046, 1319], 110)
   }, [])
 
@@ -756,7 +827,10 @@ export default function Boss({ open, onClose }: { open: boolean; onClose: () => 
                 {cfg.resist ? ' (ต้านธาตุบอส +1)' : ''} งอกคืนเมื่อไม่โดน {C.regenSec} วินาที
               </li>
               <li>
-                ยิงโดนเพื่อชาร์จ แล้วกด <b>พลัง{TYPE_TH[cfg.type] ?? ''}: {spName}</b> — {spDesc}
+                ยิงโดนเพื่อชาร์จ แล้วกด <b>พลัง{TYPE_TH[cfg.type] ?? ''}: {spName}</b> — {spDesc} อั้นไว้ให้หลอดเต็มรอบสองจะปล่อยได้แรง ×{C.overDmg}
+              </li>
+              <li>
+                บอสโดนตีจะทำ<b>ลูกพลังงาน</b>ตก เก็บแล้วยิงสามทาง {C.powerSec} วินาทีและชาร์จหลอดเพิ่ม · <b>หัวใจ</b>ตกทุกครั้งที่บอสเปลี่ยนท่า
               </li>
               <li>
                 ค่าพลังของ {E.sp(m.sp).en}: <b>โจมตี ×{cfg.power.toFixed(2)}</b> (ค่าโจมตี เลเวล และพลังหมัด) · <b>ยิงเร็ว ×{cfg.rate.toFixed(2)}</b> (ค่าความเร็ว)

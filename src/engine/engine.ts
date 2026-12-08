@@ -80,6 +80,7 @@ export function newGame(name: string, starter: number, now = Date.now()): Game {
     fit: { d: '', n: 0, keys: [] },
     runner: { d: '', coins: 0, best: 0 },
     boss: { d: '', n: 0, wins: 0, rank: 0 },
+    mini: { d: '', coins: 0, best: 0 },
     share: true,
   }
   return { v: 1, trainer, mons: [m], saved: now }

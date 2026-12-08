@@ -13,6 +13,7 @@ import FitSheet from './Fit'
 import BagSheet from './Bag'
 import Runner from './Runner'
 import Boss from './Boss'
+import { Fishing, Memory, Shadow } from './Mini'
 import { runnerLeft } from '../engine/runner'
 
 type Fx = { id: number; glyph: string; color: string; left: number; bottom: number; dx: number; delay: number }
@@ -305,6 +306,7 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
   const [result, setResult] = useState('')
   const [run, setRun] = useState(false)
   const [boss, setBoss] = useState(false)
+  const [mini, setMini] = useState<'' | 'memory' | 'shadow' | 'fish'>('')
   const t = g.trainer
   const sp = E.sp(m.sp)
   const n = m.lv >= 100 ? 1 : m.exp / T.expToNext(m.lv)
@@ -398,34 +400,60 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
         ))}
       </section>
 
-      <button className="card fitbtn" onClick={() => setRun(true)} disabled={!!m.act}>
-        <span className="dot run">
-          <svg viewBox="0 0 24 24">
-            <circle cx="12" cy="12" r="7" fill="none" stroke="#fff" strokeWidth="2.2" />
-            <path d="M12 8.5v7M10 10.5h3a1.25 1.25 0 0 1 0 2.5h-2a1.25 1.25 0 0 0 0 2.5h3" stroke="#fff" strokeWidth="1.6" fill="none" />
-          </svg>
-        </span>
-        <span>
-          มินิเกม วิ่งเก็บเหรียญ
+      <h2 className="gamehead">มินิเกม</h2>
+      <section className="gamegrid">
+        <button className="act wide" onClick={() => setRun(true)} disabled={!!m.act}>
+          <span className="dot" style={{ background: '#e0a800' }}>
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="7" fill="none" stroke="#fff" strokeWidth="2.2" />
+              <path d="M12 8.5v7M10 10.5h3a1.25 1.25 0 0 1 0 2.5h-2a1.25 1.25 0 0 0 0 2.5h3" stroke="#fff" strokeWidth="1.6" fill="none" />
+            </svg>
+          </span>
+          วิ่งเก็บเหรียญ
           <small>
-            เหรียญเต็มจอ · 3 ชีวิต · เก็บสายฟ้าเร่งสปีด · สถิติ {t.runner.best} ม. · วันนี้รับได้อีก {runnerLeft(t)} เหรียญ
+            ชาร์จแล้วพุ่ง · สถิติ {t.runner.best} ม. · วันนี้รับได้อีก {runnerLeft(t)} เหรียญ
           </small>
-        </span>
-      </button>
-
-      <button className="card fitbtn" onClick={() => setBoss(true)} disabled={!!m.act}>
-        <span className="dot boss">
-          <svg viewBox="0 0 24 24">
-            <path d="M12 3l2.2 5.6L20 9.2l-4.4 3.9L17 19l-5-3-5 3 1.4-5.9L4 9.2l5.8-.6z" fill="#fff" />
-          </svg>
-        </span>
-        <span>
-          มินิเกม ตีบอส
+        </button>
+        <button className="act wide" onClick={() => setBoss(true)} disabled={!!m.act}>
+          <span className="dot" style={{ background: '#6f35fc' }}>
+            <svg viewBox="0 0 24 24">
+              <path d="M12 3l2.2 5.6L20 9.2l-4.4 3.9L17 19l-5-3-5 3 1.4-5.9L4 9.2l5.8-.6z" fill="#fff" />
+            </svg>
+          </span>
+          ตีบอส
           <small>
-            ลากหลบซ้ายขวา ยิงบอส ปล่อยพลังตามธาตุ · บอสระดับ {t.boss.rank + 1} · ชนะแล้ว {t.boss.wins} ตัว
+            หลบ ยิง เก็บพลังงาน ปล่อยพลังตามธาตุ · บอสระดับ {t.boss.rank + 1} · ชนะแล้ว {t.boss.wins} ตัว
           </small>
-        </span>
-      </button>
+        </button>
+        <button className="act" onClick={() => setMini('memory')} disabled={!!m.act}>
+          <span className="dot" style={{ background: '#e5484d' }}>
+            <svg viewBox="0 0 24 24">
+              <rect x="4" y="5" width="7" height="10" rx="1.5" fill="#fff" />
+              <rect x="13" y="9" width="7" height="10" rx="1.5" fill="none" stroke="#fff" strokeWidth="1.8" />
+            </svg>
+          </span>
+          จับคู่การ์ด
+          <small>ฝึกจิตใจ</small>
+        </button>
+        <button className="act" onClick={() => setMini('shadow')} disabled={!!m.act}>
+          <span className="dot" style={{ background: '#3b4a63' }}>
+            <svg viewBox="0 0 24 24">
+              <path d="M9.5 9a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.1 1-1.1 1.8M12 16.6v.4" stroke="#fff" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+            </svg>
+          </span>
+          ทายเงา
+          <small>สถิติ {t.mini.best}/{T.SHADOW.rounds}</small>
+        </button>
+        <button className="act" onClick={() => setMini('fish')} disabled={!!m.act}>
+          <span className="dot" style={{ background: '#2b8fd6' }}>
+            <svg viewBox="0 0 24 24">
+              <path d="M4 12c3-4.5 8-4.5 11 0-3 4.5-8 4.5-11 0zM15 12l5-3.5v7z" fill="#fff" />
+            </svg>
+          </span>
+          ตกปลา
+          <small>หาโปเกมอนน้ำ</small>
+        </button>
+      </section>
 
       <button className="card fitbtn" onClick={() => setSheet('fit')}>
         <span className="dot">
@@ -497,6 +525,9 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
       <FitSheet open={sheet === 'fit'} onClose={() => setSheet('')} />
       <Runner open={run} onClose={() => setRun(false)} />
       <Boss open={boss} onClose={() => setBoss(false)} />
+      <Memory open={mini === 'memory'} onClose={() => setMini('')} />
+      <Shadow open={mini === 'shadow'} onClose={() => setMini('')} />
+      <Fishing open={mini === 'fish'} onClose={() => setMini('')} />
       <BagSheet open={sheet === 'bag'} onClose={() => setSheet('')} onEvolve={onEvolveMon} />
 
       <Sheet open={sheet === 'result'} title="เสร็จแล้ว!" onClose={() => setSheet('')}>

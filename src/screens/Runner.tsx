@@ -45,6 +45,7 @@ type World = {
   regen: number
   boost: number
   magnet: number
+  dash: number // 0..1, charged by coins
   shake: number
 }
 
@@ -78,6 +79,7 @@ const fresh = (h: number): World => ({
   regen: 0,
   boost: 0,
   magnet: 0,
+  dash: 0,
   shake: 0,
 })
 
@@ -188,7 +190,7 @@ function spawn(w: World, rnd = Math.random) {
   w.nextItem -= len + gap
   if (w.nextItem <= 0) {
     const r = rnd()
-    const kind: ItemKind = w.lives < C.lives && r < 0.45 ? 'heart' : r < 0.75 ? 'bolt' : 'magnet'
+    const kind: ItemKind = r < (w.lives < C.lives ? 0.45 : w.lives < C.livesMax ? 0.2 : 0) ? 'heart' : r < 0.75 ? 'bolt' : 'magnet'
     w.items.push({ x: x0 + len + 50, y: Y(0.15 + rnd() * 0.6), kind, got: false })
     w.nextItem = C.itemEveryPx[0] + rnd() * (C.itemEveryPx[1] - C.itemEveryPx[0])
     gap += 70
@@ -253,6 +255,7 @@ function step(w: World, dt: number, sfx: (s: Sfx) => void) {
     if (Math.abs(c.x - cx) < 24 && Math.abs(c.y - cy) < 30) {
       c.got = true
       w.got++
+      if (w.boost <= 0) w.dash = Math.min(1, w.dash + 1 / C.dashCoins)
       w.pops.push({ x: c.x, y: c.y, t: 0, s: '+1', c: '255, 201, 60' })
       sfx('coin')
     }
@@ -267,7 +270,7 @@ function step(w: World, dt: number, sfx: (s: Sfx) => void) {
     } else if (i.kind === 'magnet') {
       w.magnet = C.magnetSec
       w.pops.push({ x: i.x, y: i.y, t: 0, s: 'แม่เหล็ก!', c: '255, 120, 120' })
-    } else if (w.lives < C.lives) {
+    } else if (w.lives < C.livesMax) {
       w.lives++
       w.regen = 0
       w.pops.push({ x: i.x, y: i.y, t: 0, s: '+♥', c: '255, 90, 122' })
@@ -497,7 +500,7 @@ function draw(ctx: CanvasRenderingContext2D, w: World) {
   ctx.restore()
 
   // lives: a lost heart fills back up as it regrows
-  for (let i = 0; i < C.lives; i++) {
+  for (let i = 0; i < Math.max(C.lives, w.lives); i++) {
     const x = 20 + i * 24
     heart(ctx, x, 20, 20)
     ctx.fillStyle = '#00000033'
@@ -507,7 +510,7 @@ function draw(ctx: CanvasRenderingContext2D, w: World) {
       ctx.save()
       heart(ctx, x, 20, 20)
       ctx.clip()
-      ctx.fillStyle = i < w.lives ? '#ff5a7a' : '#ffb3c2'
+      ctx.fillStyle = i >= C.lives ? '#ffc93c' : i < w.lives ? '#ff5a7a' : '#ffb3c2'
       ctx.fillRect(x - 12, 30 - 20 * fill, 24, 20 * fill)
       ctx.restore()
     }
@@ -547,6 +550,8 @@ export default function Runner({ open, onClose }: { open: boolean; onClose: () =
   const [note, setNote] = useState('')
   const canvas = useRef<HTMLCanvasElement>(null)
   const mon = useRef<HTMLDivElement>(null)
+  const dashBtn = useRef<HTMLButtonElement>(null)
+  const dashFill = useRef<HTMLElement>(null)
   const world = useRef<World>(fresh(300))
   const quit = useRef(false) // set by the stop button: the run ends at the next frame and pays what it earned
   const phaseRef = useRef(phase)
@@ -559,7 +564,7 @@ export default function Runner({ open, onClose }: { open: boolean; onClose: () =
     if (!open) return
     const fit = () => {
       const s = Math.min(document.documentElement.clientWidth, 560) / W
-      const avail = window.innerHeight - 64 - (phase === 'play' ? 76 : 300)
+      const avail = window.innerHeight - 64 - (phase === 'play' ? 112 : 300)
       const h = Math.round(Math.max(230, Math.min(760, avail / s)))
       Object.assign(world.current, geom(h))
       setField({ s, h })
@@ -595,6 +600,8 @@ export default function Runner({ open, onClose }: { open: boolean; onClose: () =
       el.style.transform = `translate(${PX * scale}px, ${-(FLOOR + w.y) * scale}px) rotate(${tilt}deg)`
       el.style.opacity = w.inv > 0 && w.boost <= 0 && w.lives > 0 && Math.floor(w.t * 14) % 2 ? '0.3' : '1'
       el.style.filter = w.boost > 0 ? 'drop-shadow(0 0 6px #ffd21f) brightness(1.15)' : ''
+      if (dashFill.current) dashFill.current.style.width = w.dash * 100 + '%'
+      dashBtn.current?.classList.toggle('full', w.dash >= 1)
     },
     [scale],
   )
@@ -670,17 +677,27 @@ export default function Runner({ open, onClose }: { open: boolean; onClose: () =
     beep(440 + w.jumps * 120, 0.06, 'sine', 0.04)
   }, [])
 
+  /** Spends a full gauge on a short boost: faster, smashing obstacles, pulling coins in. */
+  const dash = useCallback(() => {
+    const w = world.current
+    if (phaseRef.current !== 'play' || w.dash < 1) return
+    w.dash = 0
+    w.boost = Math.max(w.boost, C.dashSec)
+    w.pops.push({ x: PX + PS / 2, y: w.y + PS + 10, t: 0, s: 'พุ่ง!', c: '255, 210, 31' })
+    chime([523, 784, 1175], 50, 'square')
+  }, [])
+
   useEffect(() => {
     if (!open) return
     const k = (e: KeyboardEvent) => {
       if (e.code === 'Space' || e.code === 'ArrowUp') {
         e.preventDefault()
         jump()
-      }
+      } else if (e.code === 'ArrowRight' || e.code === 'KeyD') dash()
     }
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
-  }, [open, jump])
+  }, [open, jump, dash])
 
   if (!open) return null
   const left = runnerLeft(g.trainer)
@@ -719,7 +736,20 @@ export default function Runner({ open, onClose }: { open: boolean; onClose: () =
       </div>
 
       <div className="runpanel">
-        {phase === 'play' && <p className="hint center">แตะจอเพื่อกระโดด แตะซ้ำกลางอากาศได้ถึง {C.jumps.length} ชั้น</p>}
+        {phase === 'play' && (
+          <button
+            ref={dashBtn}
+            className="spbtn"
+            style={{ ['--c' as string]: '#ffb81c' }}
+            onPointerDown={(e) => {
+              e.preventDefault()
+              dash()
+            }}
+          >
+            <i ref={dashFill} />
+            <span>พุ่ง! (เก็บเหรียญเพื่อชาร์จ)</span>
+          </button>
+        )}
 
         {phase === 'ready' && (
           <>
@@ -732,13 +762,16 @@ export default function Runner({ open, onClose }: { open: boolean; onClose: () =
             </button>
             <ul className="runhelp">
               <li>
-                <b>กระโดด {C.jumps.length} ชั้น</b> แตะจอ แล้วแตะซ้ำกลางอากาศเพื่อขึ้นไปเก็บเหรียญถึงขอบจอ
+                <b>กระโดด {C.jumps.length} ชั้น</b> แตะสนาม แล้วแตะซ้ำกลางอากาศเพื่อขึ้นไปเก็บเหรียญถึงขอบจอ
               </li>
               <li>
                 <b>{C.lives} ชีวิต</b> ชนแล้วเสีย 1 ดวง ถ้าไม่ชนอีก {C.regenSec} วินาที หัวใจจะงอกคืน (ยิ่งวิ่งไกลยิ่งงอกช้า)
               </li>
               <li>
-                <b>สายฟ้า</b> เร่งสปีดและพุ่งชนสิ่งกีดขวางแตก · <b>แม่เหล็ก</b> ดูดเหรียญ · <b>หัวใจ</b> คืนชีวิต
+                <b>สายฟ้า</b> เร่งสปีดและพุ่งชนสิ่งกีดขวางแตก · <b>แม่เหล็ก</b> ดูดเหรียญ · <b>หัวใจ</b> คืนชีวิต เก็บตอนเต็มได้หัวใจทองสะสมถึง {C.livesMax} ดวง
+              </li>
+              <li>
+                <b>ปุ่มพุ่ง</b> เก็บครบ {C.dashCoins} เหรียญเกจเต็ม กดแล้วพุ่งทะลุทุกอย่าง {C.dashSec} วินาที เก็บไว้ใช้ตอนคับขันได้
               </li>
             </ul>
             <p className="hint">
