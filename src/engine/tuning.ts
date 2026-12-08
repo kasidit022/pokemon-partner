@@ -14,7 +14,7 @@ export const DECAY = {
 export const TRAIN_MIN = { energy: 15, hunger: 15 }
 
 // Speed dials for everything the active partner earns (applied in gainParty).
-export const RATE = { exp: 2, bond: 2 }
+export const RATE = { exp: 4, bond: 2 }
 
 // Touch costs no energy, so its bond has a daily count (a generous one). Whatever costs energy has no daily limit.
 export const PET = { mood: 5, exp: 1, bond: 4, bondPerDay: 60, maxPerDay: 90 }
@@ -152,7 +152,7 @@ export const BOSS = {
   shotSpeed: 540,
   shotDmg: 10,
   dmgPerStrLv: 0.05,
-  dmgPerLv: 0.01,
+  dmgPerLv: 0.02,
   // the species' own stats: attack (the better of the two) scales damage, speed the rate of fire, bulk gives a heart
   atkBase: 0.6,
   atkPer: 1 / 125,
@@ -171,14 +171,21 @@ export const BOSS = {
   // every dropEvery of its HP the boss lost, an energy orb falls: it charges the gauge and triples the shots for powerSec
   dropEvery: 0.12,
   orbCharge: 12,
-  powerSec: 4,
+  // each power-up picked up stays for the fight and stacks, up to upMax of a kind:
+  // 'multi' adds a shot to the front row (each shot of a row of n does 1 / (1 + multiCut × (n - 1)) of the damage),
+  // 'spread' adds a pair of slanted shots at sideDmg, 'rapid' cuts the time between shots, 'power' adds damage
+  upMax: 5,
+  multiCut: 0.3,
   sideDmg: 0.3,
+  spreadAngle: 0.15,
+  rapid: 0.87,
+  powerUp: 0.2,
   dropSpeed: 115,
   // a heart falls at each new phase, and instead of every heartEvery-th orb
   heartEvery: 4,
   // boss
-  hp: 1150,
-  hpPerRank: 110,
+  hp: 1700,
+  hpPerRank: 165,
   ratePerRank: 0.025,
   speedPerRank: 0.02,
   phases: [0.6, 0.3],
@@ -195,34 +202,57 @@ export const BOSS = {
   str: 6,
   bond: 5,
   encounterChance: 0.35,
+  // Arceus: turns up now and then instead of the boss, cannot be hurt and cannot be beaten.
+  // The storm thickens with time and ends everything at endSec; what counts is how long the partner lasts.
+  arceus: { chance: 0.1, expPerSec: 6, expMaxSec: 60, candySec: 30, endSec: 60, dropEvery: 6, str: 4, bond: 3 },
 }
+
+// What a high level is good for besides damage in the boss fight: more coins (work, boss wins, the tap game)
+// and better odds on drops (items at work, the boss's rare candy), per level of the partner that earns them.
+export const LEVEL = { coins: 0.01, drop: 0.004 }
+export const levelCoins = (lv: number) => 1 + lv * LEVEL.coins
 
 // Boxing camp: a partner that is not the active one trains there on its own while real time passes, app closed or not.
 export const CAMP = {
   hours: [1, 4, 8],
   slots: 3,
-  feePerHour: 15,
-  expPerHour: 150,
+  feePerHour: 0,
+  expPerHour: 400,
   strPerHour: 40,
   staPerHour: 25,
   hungerPerHour: 6,
 }
 
+// Work: like the camp, but it pays coins and some EXP, and each full hour may turn up an item ('stone' = a random stone).
+export const WORK = {
+  hours: [1, 4, 8],
+  slots: 3,
+  feePerHour: 0,
+  coinsPerHour: 20,
+  expPerHour: 150,
+  hungerPerHour: 6,
+  itemChance: 0.5,
+  table: { sweet: 4, pokeball: 4, protein: 3, greatball: 2, 'rare-candy': 1, stone: 0.5 } as Record<string, number>,
+  stones: ['fire-stone', 'water-stone', 'thunder-stone', 'leaf-stone', 'moon-stone', 'sun-stone'],
+}
+
 // Small games (memory cards, guess the shadow, fishing): cheap to play; their coins share one daily cap.
 export const MINI = { coinsPerDay: 120 }
 export const MEMORY = { energy: 4, hunger: 2, mood: 6, pairs: 8, seconds: 60, mindPerPair: 3, expPerPair: 3, coinsPerPair: 1, clearExp: 12, clearCoins: 4, secPerCoin: 6, bond: 3 }
-export const SHADOW = { energy: 3, hunger: 2, mood: 5, rounds: 10, seconds: 6, mind: 2, exp: 3, coins: 1, perfectCoins: 5, bond: 3 }
+export const SHADOW = { energy: 3, hunger: 2, mood: 5, rounds: 10, seconds: 6, mind: 2, exp: 3, coins: 1, perfectCoins: 5, bond: 3, candyFrom: 9 }
 // Fishing: wait for the bite, strike within biteSec, then keep the fish inside the zone until the line is in.
 export const FISH = {
   energy: 5,
   hunger: 3,
   mood: 6,
   waitSec: [1.5, 4.5],
-  biteSec: 0.9,
-  zone: 0.3,
-  fill: 0.17,
-  drain: 0.2,
-  start: 0.3,
+  biteSec: 1.6,
+  zone: 0.4,
+  fill: 0.26,
+  drain: 0.1,
+  start: 0.45,
+  // how much of a catch's extra pull is felt (1 = all of it)
+  fightEase: 0.5,
   exp: 10,
   missExp: 2,
   bond: 3,
@@ -233,15 +263,21 @@ export const FISH = {
 }
 
 // Rare candy: one level at once. Bought in the shop (price in items.ts), dropped by a beaten boss
-// (always by a legendary one), and now and then by the small games.
+// (always by a legendary one), now and then by the small games, and always by a shadow quiz of SHADOW.candyFrom right or more.
 export const CANDY = {
   bossChance: 0.25,
   bossChancePerRank: 0.01,
   memoryClear: 0.15,
-  shadowPerfect: 0.25,
   // share of the item catches in fishing that are a candy
   fish: 0.2,
 }
+
+// Tap game: partners pop out of the nine holes; tap them before they duck. A Voltorb costs points and time.
+export const WHACK = { energy: 4, hunger: 2, mood: 6, seconds: 30, showSec: [1.1, 0.55], gapSec: [0.55, 0.25], bombChance: 0.18, bombSec: 3, hitsPerCoin: 2, exp: 1, str: 1, bond: 3, bondFrom: 8, candyFrom: 28, candyChance: 0.3 }
+
+// Black Pikachu: a one-off special partner, outside the dex. It is Pikachu's sprite recoloured, with its own stats,
+// given once for a win over a boss when boss level `rank` + 1 (or a higher one) is already open.
+export const BLACK_PIKA = { id: 10025, rank: 9, lv: 25 }
 
 export const START ={ coins: 300, inv: { pokeball: 5, protein: 2, sweet: 2 } as Record<string, number> }
 

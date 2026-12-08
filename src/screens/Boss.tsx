@@ -5,7 +5,7 @@ import * as T from '../engine/tuning'
 import * as B from '../engine/boss'
 import * as A from '../actions'
 import { line, TYPE_COLOR, TYPE_FX, TYPE_TH } from '../engine/lines'
-import { backStillUrl, backUrl, beep, chime, stillUrl } from '../media'
+import { backStillUrl, backUrl, beep, chime, isBlack, stillUrl } from '../media'
 import { Coin, Sprite, TypeChip } from '../components/common'
 
 // Logical playfield: always W wide, as tall as the screen allows. The boss is at the top, the partner at the bottom.
@@ -18,7 +18,16 @@ const C = T.BOSS
 type Shot = { x: number; y: number; vx: number; vy: number; dmg: number; charge: boolean }
 type Bul = { x: number; y: number; vx: number; vy: number; r: number; age: number; x0?: number; k?: number }
 type Pop = { x: number; y: number; t: number; s: string; c: string }
-type Drop = { x: number; y: number; kind: 'orb' | 'heart'; got: boolean }
+type Up = 'multi' | 'spread' | 'rapid' | 'power'
+const UPS: Up[] = ['multi', 'spread', 'rapid', 'power']
+// name, mark drawn on the pick-up, colour
+const UP: Record<Up, [string, string, string]> = {
+  multi: ['ยิงคู่', 'II', '#ffb81c'],
+  spread: ['ยิงกระจาย', 'W', '#4dc3ff'],
+  rapid: ['ยิงรัว', '>>', '#7be08a'],
+  power: ['พลังเพิ่ม', '+', '#ff6b6b'],
+}
+type Drop = { x: number; y: number; kind: Up | 'heart'; got: boolean }
 type Fx =
   | { kind: 'blast'; x: number; y: number }
   | { kind: 'boom'; x: number; y: number; t: number }
@@ -26,7 +35,7 @@ type Fx =
   | { kind: 'spread'; t: number; n: number }
   | { kind: 'drain'; t: number }
 type Sfx = 'hit' | 'hurt' | 'special' | 'phase' | 'heal' | 'win' | 'orb'
-type Cfg = ReturnType<typeof B.playerStats> & ReturnType<typeof B.bossStats> & { p1: B.Pattern; p2: B.Pattern; color: string; bcolor: string }
+export type Cfg = ReturnType<typeof B.playerStats> & ReturnType<typeof B.bossStats> & { p1: B.Pattern; p2: B.Pattern; color: string; bcolor: string; arceus: boolean }
 type World = {
   h: number
   t: number
@@ -54,15 +63,17 @@ type World = {
   drops: Drop[]
   dropAt: number // share of the boss's HP lost at which the next orb falls
   nDrops: number
-  power: number // seconds of triple shots left
+  ups: Record<Up, number> // power-ups picked up in this fight: they stay and stack
+  dropT: number // Arceus only: seconds to the next pick-up
   over: number // damage multiplier of the special in flight
   shake: number
   dead: number
 }
 
 const EVERY: Record<B.Pattern, number> = { fan: 1.5, wave: 1.25, snipe: 1.8, rain: 0.8, rocks: 1.4 }
+const STORM: B.Pattern[] = ['fan', 'wave', 'rain', 'rocks', 'snipe']
 
-const fresh = (h: number, hearts: number, bhp: number): World => ({
+export const fresh = (h: number, hearts: number, bhp: number): World => ({
   h,
   t: 0,
   px: W / 2,
@@ -89,7 +100,8 @@ const fresh = (h: number, hearts: number, bhp: number): World => ({
   drops: [],
   dropAt: C.dropEvery,
   nDrops: 0,
-  power: 0,
+  ups: { multi: 0, spread: 0, rapid: 0, power: 0 },
+  dropT: 4,
   over: 1,
   shake: 0,
   dead: 0,
@@ -119,8 +131,19 @@ function emit(w: World, pat: B.Pattern, c: Cfg) {
   }
 }
 
+/** The next pick-up: one of the power-ups that can still grow, else a heart. */
+function nextUp(w: World): Up | 'heart' {
+  const open = UPS.filter((u) => w.ups[u] < C.upMax)
+  return open.length ? open[Math.floor(Math.random() * open.length)] : 'heart'
+}
+
 function hurtBoss(w: World, d: number, c: Cfg, sfx: (s: Sfx) => void) {
   if (w.dead > 0 || w.bhp <= 0) return
+  if (c.arceus) {
+    // nothing gets through
+    w.flash = 0.04
+    return
+  }
   w.bhp -= d
   w.flash = 0.08
   const f = w.bhp / c.hp
@@ -128,7 +151,7 @@ function hurtBoss(w: World, d: number, c: Cfg, sfx: (s: Sfx) => void) {
     w.dropAt += C.dropEvery
     w.nDrops++
     const heart = w.nDrops % C.heartEvery === 0 && w.hp < c.hearts
-    w.drops.push({ x: Math.max(24, Math.min(W - 24, w.bx + (Math.random() - 0.5) * 90)), y: BY + 30, kind: heart ? 'heart' : 'orb', got: false })
+    w.drops.push({ x: Math.max(24, Math.min(W - 24, w.bx + (Math.random() - 0.5) * 90)), y: BY + 30, kind: heart ? 'heart' : nextUp(w), got: false })
   }
   const phase = f < C.phases[1] ? 2 : f < C.phases[0] ? 1 : 0
   if (phase > w.phase) {
@@ -187,11 +210,11 @@ function special(w: World, c: Cfg, sfx: (s: Sfx) => void) {
 }
 
 /** Advances the fight. Returns 'win' or 'lose' when it is over. */
-function step(w: World, dt: number, c: Cfg, sfx: (s: Sfx) => void): 'play' | 'win' | 'lose' {
+export function step(w: World, dt: number, c: Cfg, sfx: (s: Sfx) => void): 'play' | 'win' | 'lose' {
   w.t += dt
   const y = py(w)
   const bdt = dt * (w.slow > 0 ? 0.3 : 1)
-  for (const k of ['inv', 'shake', 'flash', 'slow', 'shield', 'power'] as const) w[k] = Math.max(0, w[k] - dt)
+  for (const k of ['inv', 'shake', 'flash', 'slow', 'shield'] as const) w[k] = Math.max(0, w[k] - dt)
   for (const p of w.pops) p.t += dt
   w.pops = w.pops.filter((p) => p.t < 0.9)
 
@@ -215,11 +238,15 @@ function step(w: World, dt: number, c: Cfg, sfx: (s: Sfx) => void): 'play' | 'wi
   }
   w.fire -= dt
   if (w.fire <= 0) {
-    w.fire = c.fireEvery
-    w.shots.push({ x: w.px, y: y - 26, vx: 0, vy: -C.shotSpeed, dmg: c.dmg, charge: true })
-    if (w.power > 0)
-      for (const a of [-0.16, 0.16])
-        w.shots.push({ x: w.px, y: y - 26, vx: Math.sin(a) * C.shotSpeed, vy: -Math.cos(a) * C.shotSpeed, dmg: c.dmg * C.sideDmg, charge: false })
+    const u = w.ups
+    w.fire = c.fireEvery * C.rapid ** u.rapid
+    const dmg = c.dmg * (1 + u.power * C.powerUp)
+    const n = 1 + u.multi
+    for (let i = 0; i < n; i++)
+      w.shots.push({ x: w.px + (i - (n - 1) / 2) * 11, y: y - 26, vx: 0, vy: -C.shotSpeed, dmg: dmg / (1 + C.multiCut * (n - 1)), charge: i === 0 })
+    for (let k = 1; k <= u.spread; k++)
+      for (const a of [-k * C.spreadAngle, k * C.spreadAngle])
+        w.shots.push({ x: w.px, y: y - 26, vx: Math.sin(a) * C.shotSpeed, vy: -Math.cos(a) * C.shotSpeed, dmg: dmg * C.sideDmg, charge: false })
   }
 
   // what the boss dropped falls straight down: walk under it to pick it up
@@ -236,8 +263,8 @@ function step(w: World, dt: number, c: Cfg, sfx: (s: Sfx) => void): 'play' | 'wi
       sfx('heal')
     } else {
       w.charge = Math.min(C.overMax, w.charge + C.orbCharge)
-      w.power = C.powerSec
-      w.pops.push({ x: d.x, y: y - 40, t: 0, s: 'ยิงสามทาง!', c: '255, 201, 60' })
+      w.ups[d.kind] = Math.min(C.upMax, w.ups[d.kind] + 1)
+      w.pops.push({ x: d.x, y: y - 40, t: 0, s: `${UP[d.kind][0]} ×${w.ups[d.kind]}`, c: '255, 201, 60' })
       sfx('orb')
     }
   }
@@ -280,6 +307,32 @@ function step(w: World, dt: number, c: Cfg, sfx: (s: Sfx) => void): 'play' | 'wi
   w.bt += bdt * c.speed
   w.bx = W / 2 + Math.sin(w.bt * 0.9) * 108 + Math.sin(w.bt * 2.3) * 18
   const rate = c.rate * (w.phase === 2 ? 1.3 : 1)
+  if (c.arceus) {
+    // every pattern at once and a turning spiral on top, thicker by the second; at endSec it is over
+    const K = C.arceus
+    const heat = 1 + w.t / 20
+    w.phase = Math.min(2, Math.floor(w.t / 15))
+    w.t1 -= bdt * heat
+    if (w.t1 <= 0) {
+      w.t1 = 0.7
+      emit(w, STORM[Math.floor(Math.random() * STORM.length)], c)
+    }
+    w.t2 -= bdt * heat
+    if (w.t2 <= 0) {
+      w.t2 = 0.11
+      for (const a of [w.t * 2.2, w.t * 2.2 + Math.PI]) w.bullets.push({ x: w.bx, y: BY + 10, vx: Math.cos(a) * 150, vy: Math.sin(a) * 150, r: 5, age: 0 })
+    }
+    w.dropT -= dt
+    if (w.dropT <= 0) {
+      w.dropT = K.dropEvery
+      w.drops.push({ x: 30 + Math.random() * (W - 60), y: BY + 30, kind: w.hp < c.hearts ? 'heart' : nextUp(w), got: false })
+    }
+    if (w.t >= K.endSec) {
+      w.hp = 0
+      w.shake = 0.4
+      return 'lose'
+    }
+  } else {
   w.t1 -= bdt * rate
   if (w.t1 <= 0) {
     w.t1 = EVERY[c.p1]
@@ -291,6 +344,7 @@ function step(w: World, dt: number, c: Cfg, sfx: (s: Sfx) => void): 'play' | 'wi
       w.t2 = EVERY[c.p2] * 1.8
       emit(w, c.p2, c)
     }
+  }
   }
   if (w.aim) {
     w.aim.t -= bdt
@@ -443,7 +497,7 @@ function draw(ctx: CanvasRenderingContext2D, w: World, c: Cfg) {
     const r = 11 + Math.sin(w.t * 9) * 1.5
     ctx.strokeStyle = '#fff'
     ctx.lineWidth = 2
-    ctx.fillStyle = d.kind === 'heart' ? '#ffe3ea' : '#fff3c4'
+    ctx.fillStyle = d.kind === 'heart' ? '#ffe3ea' : '#1c2440'
     ctx.beginPath()
     ctx.arc(d.x, d.y, r + 3, 0, 6.3)
     ctx.fill()
@@ -453,11 +507,12 @@ function draw(ctx: CanvasRenderingContext2D, w: World, c: Cfg) {
       heart(ctx, d.x, d.y + 1, 15)
       ctx.fill()
     } else {
-      ctx.fillStyle = '#ffb81c'
-      ctx.beginPath()
-      for (const [dx, dy] of [[2, -9], [-5, 1], [-1, 1], [-3, 9], [5, -2], [1, -2]]) ctx.lineTo(d.x + dx, d.y + dy)
-      ctx.closePath()
-      ctx.fill()
+      ctx.fillStyle = UP[d.kind][2]
+      ctx.font = '700 13px Mitr, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(UP[d.kind][1], d.x, d.y + 1)
+      ctx.textBaseline = 'alphabetic'
     }
   }
 
@@ -495,10 +550,27 @@ function draw(ctx: CanvasRenderingContext2D, w: World, c: Cfg) {
   const f = Math.max(0, w.bhp / c.hp)
   ctx.fillStyle = '#00000066'
   ctx.fillRect(12, 12, W - 24, 12)
-  ctx.fillStyle = f < C.phases[1] ? '#e5484d' : f < C.phases[0] ? '#ff9f40' : '#5fbf78'
+  ctx.fillStyle = c.arceus ? '#e9c44a' : f < C.phases[1] ? '#e5484d' : f < C.phases[0] ? '#ff9f40' : '#5fbf78'
   ctx.fillRect(12, 12, (W - 24) * f, 12)
   ctx.fillStyle = '#ffffffaa'
-  for (const p of C.phases) ctx.fillRect(12 + (W - 24) * p - 1, 12, 2, 12)
+  if (!c.arceus) for (const p of C.phases) ctx.fillRect(12 + (W - 24) * p - 1, 12, 2, 12)
+  if (c.arceus) {
+    ctx.font = '600 13px Mitr, sans-serif'
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#fff'
+    ctx.fillText(`รอดมาแล้ว ${Math.floor(w.t)} วิ`, W / 2, 42)
+  }
+  // the power-ups held, bottom right
+  ctx.font = '600 12px Mitr, sans-serif'
+  ctx.textAlign = 'right'
+  let ux = W - 10
+  for (const u of [...UPS].reverse()) {
+    if (!w.ups[u]) continue
+    const label = `${UP[u][1]}×${w.ups[u]}`
+    ctx.fillStyle = UP[u][2]
+    ctx.fillText(label, ux, w.h - 12)
+    ux -= ctx.measureText(label).width + 9
+  }
   ctx.strokeStyle = '#fff'
   ctx.lineWidth = 1.5
   ctx.strokeRect(12, 12, W - 24, 12)
@@ -531,7 +603,7 @@ function BackSprite({ id, shiny }: { id: number; shiny: boolean }) {
   const chain = useMemo(() => [backUrl(id, shiny), backStillUrl(id, shiny), stillUrl(id, shiny)], [id, shiny])
   const [i, setI] = useState(0)
   useEffect(() => setI(0), [chain])
-  return <img className="px" src={chain[i]} alt="" draggable={false} onError={() => setI((n) => Math.min(n + 1, chain.length - 1))} />
+  return <img className={'px' + (isBlack(id) ? ' blk' : '')} src={chain[i]} alt="" draggable={false} onError={() => setI((n) => Math.min(n + 1, chain.length - 1))} />
 }
 
 export default function Boss({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -553,18 +625,26 @@ export default function Boss({ open, onClose }: { open: boolean; onClose: () => 
   const phaseRef = useRef(phase)
   phaseRef.current = phase
 
-  const boss = E.sp(bossSp)
+  const boss = B.bossSpecies(bossSp)
+  const arceus = bossSp === B.ARCEUS
   const rank = g.trainer.boss.rank
+  // the level to fight: the highest one open unless a lower one was chosen
+  const [pickLv, setPickLv] = useState<number | null>(null)
+  const lv = Math.min(rank, pickLv ?? rank)
+  const lvRef = useRef(lv)
+  lvRef.current = lv
+  const pickRef = useRef(pickLv)
+  pickRef.current = pickLv
   const cfg: Cfg = useMemo(() => {
     const p = B.playerStats(m, bossSp)
-    const types = E.sp(bossSp).types
+    const types = B.bossSpecies(bossSp).types
     const p1 = B.PATTERN[types[0]] ?? 'rain'
     let p2 = B.PATTERN[types[1] ?? ''] ?? 'rain'
     if (p2 === p1) p2 = p1 === 'rain' ? 'fan' : 'rain'
-    return { ...p, ...B.bossStats(rank, bossSp), p1, p2, color: TYPE_COLOR[p.type] ?? '#ffc93c', bcolor: TYPE_COLOR[types[0]] ?? '#e5484d' }
+    return { ...p, ...B.bossStats(lv, bossSp), p1, p2, color: TYPE_COLOR[p.type] ?? '#ffc93c', bcolor: arceus ? '#e9c44a' : (TYPE_COLOR[types[0]] ?? '#e5484d'), arceus }
     // strength is fixed when the fight starts: training values and rank change only after it
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [m.id, m.sp, bossSp, phase === 'play'])
+  }, [m.id, m.sp, bossSp, lv, phase === 'play'])
   const cfgRef = useRef(cfg)
   cfgRef.current = cfg
   const world = useRef<World>(fresh(400, cfg.hearts, cfg.hp))
@@ -594,8 +674,15 @@ export default function Boss({ open, onClose }: { open: boolean; onClose: () => 
 
   const newBoss = useCallback(() => {
     // the rank is read at the moment the boss is drawn: a win has just raised it
-    setBossSp(B.pickBoss(store.get()?.trainer.boss.rank ?? 0))
+    const top = store.get()?.trainer.boss.rank ?? 0
+    setBossSp(B.rollArceus() ? B.ARCEUS : B.pickBoss(Math.min(top, pickRef.current ?? top)))
   }, [])
+  const changeLv = (d: number) => {
+    const n = Math.max(0, Math.min(rank, lv + d))
+    pickRef.current = n >= rank ? null : n
+    setPickLv(pickRef.current)
+    if (!arceus) setBossSp(B.pickBoss(n))
+  }
 
   useEffect(() => {
     if (!open) return
@@ -628,7 +715,7 @@ export default function Boss({ open, onClose }: { open: boolean; onClose: () => 
       if (gauge.current) gauge.current.style.width = (w.charge > 100 ? ((w.charge - 100) / (C.overMax - 100)) * 100 : w.charge) + '%'
       spBtn.current?.classList.toggle('full', w.charge >= 100)
       spBtn.current?.classList.toggle('over', w.charge > 100)
-      a?.classList.toggle('powered', w.power > 0)
+      a?.classList.toggle('powered', UPS.some((u) => w.ups[u] > 0))
     },
     [scale],
   )
@@ -674,7 +761,7 @@ export default function Boss({ open, onClose }: { open: boolean; onClose: () => 
       draw(ctx, w, c)
       place(w)
       if (res !== 'play') {
-        const r = A.bossResult(res === 'win', 1 - w.bhp / c.hp, bossSp)
+        const r = A.bossResult(res === 'win', 1 - w.bhp / c.hp, bossSp, lvRef.current, w.t)
         setReward(r)
         if (res === 'lose') beep(120, 0.5, 'sawtooth', 0.06)
         setPhase('over')
@@ -687,7 +774,7 @@ export default function Boss({ open, onClose }: { open: boolean; onClose: () => 
   }, [open, phase, place, sfx, bossSp])
 
   const start = () => {
-    const why = E.canTrain(m)
+    const why = arceus ? null : E.canTrain(m)
     if (why) return setNote(line(why, m.bond))
     world.current = fresh(world.current.h, cfg.hearts, cfg.hp)
     setReward(null)
@@ -753,7 +840,7 @@ export default function Boss({ open, onClose }: { open: boolean; onClose: () => 
     <div className="runner bossgame" role="dialog" aria-label="มินิเกมตีบอส">
       <div className="runtop">
         <span className="runstat">{boss.en}</span>
-        <span className="runstat sub">บอสระดับ {rank + 1}</span>
+        <span className="runstat sub">{arceus ? 'ระดับ ???' : `บอสระดับ ${lv + 1}`}</span>
         {phase === 'play' ? (
           <button className="stopbtn" onClick={() => (quit.current = true)}>
             ยอมแพ้
@@ -804,19 +891,49 @@ export default function Boss({ open, onClose }: { open: boolean; onClose: () => 
                   ))}
                 </div>
               </div>
-              <div className={'match' + (cfg.mult > 1 ? ' good' : cfg.mult < 1 ? ' bad' : '')}>
-                {cfg.mult > 1 ? 'ธาตุได้เปรียบ' : cfg.mult < 1 ? 'ธาตุเสียเปรียบ' : 'ธาตุเสมอกัน'}
-                <b>ดาเมจ ×{cfg.mult}</b>
-              </div>
+              {arceus ? (
+                <div className="match bad">
+                  ไม่มีทางชนะ
+                  <b>ดาเมจ ×0</b>
+                </div>
+              ) : (
+                <div className={'match' + (cfg.mult > 1 ? ' good' : cfg.mult < 1 ? ' bad' : '')}>
+                  {cfg.mult > 1 ? 'ธาตุได้เปรียบ' : cfg.mult < 1 ? 'ธาตุเสียเปรียบ' : 'ธาตุเสมอกัน'}
+                  <b>ดาเมจ ×{cfg.mult}</b>
+                </div>
+              )}
             </div>
+            {arceus ? (
+              <p className="toastline">
+                Arceus โผล่มาขวางทาง! ตีไม่เข้า หนีไม่ได้ และมันจะยิงรัวจนกว่าจะแพ้ ยิ่งรอดนานยิ่งได้ EXP · รอดถึง {C.arceus.candySec} วินาทีได้แรร์แคนดี้ · ไม่เสียพลังงาน
+                {g.trainer.boss.arc ? ` · สถิติ ${g.trainer.boss.arc} วินาที` : ''}
+              </p>
+            ) : (
+              <div className="btnpair" style={{ alignItems: 'center' }}>
+                <button className="btn ghost" disabled={lv <= 0} onClick={() => changeLv(-1)}>
+                  ◀ ง่ายลง
+                </button>
+                <button className="btn ghost" disabled={lv >= rank} onClick={() => changeLv(1)}>
+                  ยากขึ้น ▶
+                </button>
+              </div>
+            )}
+            {!arceus && (
+              <p className="hint center">
+                ระดับ {lv + 1} จาก {rank + 1} ที่เปิดแล้ว · HP บอส {cfg.hp} · ชนะได้ EXP {(C.winExp + lv * C.winExpPerRank) * T.RATE.exp} เหรียญ {Math.round((C.winCoins + lv * C.winCoinsPerRank) * T.levelCoins(m.lv))}
+                {lv >= rank ? ' · ชนะแล้วเปิดระดับถัดไป' : ''}
+              </p>
+            )}
             {note && <p className="toastline">{note}</p>}
             <button className="btn red" onClick={start}>
-              สู้เลย!
+              {arceus ? 'สู้ให้ถึงที่สุด!' : 'สู้เลย!'}
             </button>
             <div className="btnpair">
-              <button className="btn ghost" onClick={newBoss}>
-                หาบอสตัวอื่น
-              </button>
+              {!arceus && (
+                <button className="btn ghost" onClick={newBoss}>
+                  หาบอสตัวอื่น
+                </button>
+              )}
               <button className="btn ghost" onClick={onClose}>
                 กลับ
               </button>
@@ -830,10 +947,10 @@ export default function Boss({ open, onClose }: { open: boolean; onClose: () => 
                 ยิงโดนเพื่อชาร์จ แล้วกด <b>พลัง{TYPE_TH[cfg.type] ?? ''}: {spName}</b> — {spDesc} อั้นไว้ให้หลอดเต็มรอบสองจะปล่อยได้แรง ×{C.overDmg}
               </li>
               <li>
-                บอสโดนตีจะทำ<b>ลูกพลังงาน</b>ตก เก็บแล้วยิงสามทาง {C.powerSec} วินาทีและชาร์จหลอดเพิ่ม · <b>หัวใจ</b>ตกทุกครั้งที่บอสเปลี่ยนท่า
+                บอสโดนตีจะทำ<b>ของเสริมพลัง</b>ตก เก็บแล้วอยู่จนจบไฟต์และ<b>เก็บซ้ำได้ถึง ×{C.upMax}</b>: <b>II ยิงคู่</b> เพิ่มลูกตรง · <b>W ยิงกระจาย</b> เพิ่มลูกเฉียงทีละคู่ · <b>&gt;&gt; ยิงรัว</b> ยิงถี่ขึ้น · <b>+ พลังเพิ่ม</b> ดาเมจ +{C.powerUp * 100}% · <b>หัวใจ</b>ตกทุกครั้งที่บอสเปลี่ยนท่า
               </li>
               <li>
-                ค่าพลังของ {E.sp(m.sp).en}: <b>โจมตี ×{cfg.power.toFixed(2)}</b> (ค่าโจมตี เลเวล และพลังหมัด) · <b>ยิงเร็ว ×{cfg.rate.toFixed(2)}</b> (ค่าความเร็ว)
+                ค่าพลังของ {E.sp(m.sp).en}: <b>โจมตี ×{cfg.power.toFixed(2)}</b> (ค่าโจมตี พลังหมัด และ<b>เลเวล {m.lv} ให้ +{Math.round(m.lv * C.dmgPerLv * 100)}%</b>) · เลเวลยังเพิ่มเหรียญที่ได้ +{Math.round(m.lv * T.LEVEL.coins * 100)}% และโอกาสดรอปแรร์แคนดี้ · <b>ยิงเร็ว ×{cfg.rate.toFixed(2)}</b> (ค่าความเร็ว)
                 {cfg.bulky ? ' · ตัวถึก หัวใจ +1' : ''} · ความอึดเพิ่มหัวใจ · จิตใจชาร์จไวขึ้น
               </li>
             </ul>
@@ -846,7 +963,12 @@ export default function Boss({ open, onClose }: { open: boolean; onClose: () => 
         {phase === 'over' && reward && (
           <>
             <p className="result">
-              {reward.win ? (
+              {reward.sec !== undefined ? (
+                <>
+                  <b>Arceus</b> พิพากษาแล้ว... รอดได้ <b>{Math.floor(reward.sec)} วินาที</b>
+                  {g.trainer.boss.arc ? ` (สถิติ ${g.trainer.boss.arc})` : ''}
+                </>
+              ) : reward.win ? (
                 <>
                   ชนะ <b>{boss.en}</b> แล้ว!
                 </>
@@ -859,7 +981,7 @@ export default function Boss({ open, onClose }: { open: boolean; onClose: () => 
             <ul className="loot">
               <li>
                 <span>EXP{g.trainer.share && E.partyOf(g).length > 1 ? ' (ทั้งปาร์ตี้)' : ''}</span>
-                <b>+{reward.exp}</b>
+                <b>+{reward.exp * T.RATE.exp}</b>
               </li>
               {reward.win && (
                 <li>
@@ -877,8 +999,14 @@ export default function Boss({ open, onClose }: { open: boolean; onClose: () => 
               </li>
               {reward.candy > 0 && (
                 <li className="drop">
-                  <span>บอสดรอปแรร์แคนดี้!</span>
+                  <span>{reward.sec !== undefined ? 'รอดนานจนได้แรร์แคนดี้!' : 'บอสดรอปแรร์แคนดี้!'}</span>
                   <b>+{reward.candy}</b>
+                </li>
+              )}
+              {reward.gift && (
+                <li className="drop">
+                  <span>{E.sp(reward.gift).en} โผล่จากเงามาขอเป็นเพื่อน!</span>
+                  <b>ตัวพิเศษ</b>
                 </li>
               )}
               {reward.encounter && (

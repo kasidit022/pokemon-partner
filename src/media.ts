@@ -1,13 +1,17 @@
 import { store } from './store'
 import dex from './data/pokedex.json'
+import { BLACK_PIKA } from './engine/tuning'
 
 const B = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon'
-export const animUrl = (id: number, shiny = false) => `${B}/versions/generation-v/black-white/animated/${shiny ? 'shiny/' : ''}${id}.gif`
-export const stillUrl = (id: number, shiny = false) => `${B}/${shiny ? 'shiny/' : ''}${id}.png`
-export const backUrl = (id: number, shiny = false) => `${B}/versions/generation-v/black-white/animated/back/${shiny ? 'shiny/' : ''}${id}.gif`
-export const backStillUrl = (id: number, shiny = false) => `${B}/back/${shiny ? 'shiny/' : ''}${id}.png`
+/** The black Pikachu is Pikachu's own sprite, recoloured where it is shown (class `blk`). */
+export const isBlack = (id: number) => id === BLACK_PIKA.id
+const pic = (id: number) => (isBlack(id) ? 25 : id)
+export const animUrl = (id: number, shiny = false) => `${B}/versions/generation-v/black-white/animated/${shiny ? 'shiny/' : ''}${pic(id)}.gif`
+export const stillUrl = (id: number, shiny = false) => `${B}/${shiny ? 'shiny/' : ''}${pic(id)}.png`
+export const backUrl = (id: number, shiny = false) => `${B}/versions/generation-v/black-white/animated/back/${shiny ? 'shiny/' : ''}${pic(id)}.gif`
+export const backStillUrl = (id: number, shiny = false) => `${B}/back/${shiny ? 'shiny/' : ''}${pic(id)}.png`
 // small sprites: Crystal for the first 251, Emerald for the rest
-export const thumbUrl = (id: number) => (id <= 251 ? `${B}/versions/generation-ii/crystal/transparent/${id}.png` : `${B}/versions/generation-iii/emerald/${id}.png`)
+export const thumbUrl = (id0: number, id = pic(id0)) => (id <= 251 ? `${B}/versions/generation-ii/crystal/transparent/${id}.png` : `${B}/versions/generation-iii/emerald/${id}.png`)
 
 /** Fetch every sprite the app uses into the cache the service worker reads from. */
 export async function downloadAll(onProgress: (done: number, total: number, failed: number) => void) {

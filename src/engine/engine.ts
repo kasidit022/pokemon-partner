@@ -4,7 +4,15 @@ import * as T from './tuning'
 import { itemName } from './items'
 
 export const DEX = dexData as Species[]
-export const sp = (id: number) => DEX[id - 1]
+/** Special partners that are not in the dex: they cannot be adopted, met in the wild or hatched. */
+export const SPECIAL: Record<number, Species> = {
+  [T.BLACK_PIKA.id]: {
+    id: T.BLACK_PIKA.id, en: 'Black Pikachu', ja: 'くろいピカチュウ', genus: 'Shadow Mouse Pokémon', types: ['electric', 'dark'],
+    stats: { hp: 70, atk: 115, def: 60, spa: 115, spd: 70, spe: 130 },
+    capture: 3, from: null, chain: 0, baby: false, legend: true, evos: [],
+  },
+}
+export const sp = (id: number) => SPECIAL[id] ?? DEX[id - 1]
 /** The highest species number in the game; evolutions beyond it do not exist here. */
 export const DEX_MAX = DEX.length
 
@@ -277,6 +285,7 @@ export function itemUsers(g: Game, id: string) {
 }
 
 export function seen(t: Trainer, id: number) {
+  if (SPECIAL[id]) return
   if (!t.seen.includes(id)) t.seen.push(id)
 }
 
@@ -331,6 +340,16 @@ export function partyOf(g: Game) {
 export function activeMon(g: Game) {
   return g.mons.find((m) => m.id === g.trainer.active) ?? g.mons[0]
 }
+/** Gives the black Pikachu, once: after a boss win with the boss level it asks for open. Returns it, or null. */
+export function giftBlackPika(g: Game, now = Date.now()) {
+  const K = T.BLACK_PIKA
+  if (g.trainer.black || g.trainer.boss.rank < K.rank) return null
+  g.trainer.black = true
+  const m = addMon(g, newMon(K.id, { lv: K.lv, fav: true, bond: 50 }, now))
+  log(m, 'โผล่มาจากเงาหลังศึกบอส แล้วขอตามมาด้วย', now)
+  return m
+}
+
 export function addMon(g: Game, m: Mon) {
   m.loc = partyOf(g).length < T.PARTY_MAX ? 'party' : 'pc'
   g.mons.push(m)

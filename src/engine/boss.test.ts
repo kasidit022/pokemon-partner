@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { DEX, gainParty, newGame, newMon, sp, useCandy } from './engine'
-import { BOSS, CAMP, RATE } from './tuning'
-import { campError, campFee, campGains, collectCamp, sendToCamp } from './camp'
-import { applyBoss, bossReward, bossStats, pickBoss, playerStats, rootOf, typeMult } from './boss'
+import { BOSS, CAMP, RATE, WORK, levelCoins } from './tuning'
+import { campError, campFee, campGains, collectCamp, inCamp, sendToCamp, workItems } from './camp'
+import { ARCEUS, applyBoss, arceusReward, bossReward, bossStats, pickBoss, playerStats, rootOf, typeMult } from './boss'
 
 const NOON = new Date(2026, 11, 8, 12).getTime()
 
@@ -107,13 +107,13 @@ describe('EXP share', () => {
 })
 
 describe('boxing camp', () => {
-  it('takes a partner that is not the active one, for a fee, and pays by the time spent', () => {
+  it('takes a partner that is not the active one, for free, and pays by the time spent', () => {
     const g = newGame('t', 25, NOON)
     const b = newMon(4, {}, NOON)
     g.mons.push(b)
     expect(campError(g, g.mons[0], 1)).toBe('active')
-    g.trainer.coins = 5
-    expect(campError(g, b, 1)).toBe('coins')
+    g.trainer.coins = 0
+    expect(campError(g, b, 1)).toBeNull()
     g.trainer.coins = 300
     expect(sendToCamp(g, b, 4, NOON)).toBe(true)
     expect(g.trainer.coins).toBe(300 - campFee(4))
@@ -159,5 +159,62 @@ describe('rare candy', () => {
     m.lv = 100
     expect(useCandy(g, m)).toBe(false)
     expect(g.trainer.inv['rare-candy']).toBe(1)
+  })
+})
+
+describe('work', () => {
+  it('pays coins, EXP and items, and has its own places next to the camp', () => {
+    const g = newGame('t', 25, NOON)
+    const b = newMon(4, {}, NOON)
+    const c = newMon(7, {}, NOON)
+    g.mons.push(b, c)
+    expect(sendToCamp(g, b, 4, NOON, 'work')).toBe(true)
+    expect(sendToCamp(g, c, 1, NOON)).toBe(true)
+    expect([inCamp(g, 'work').length, inCamp(g, 'camp').length, inCamp(g).length]).toEqual([1, 1, 2])
+    expect(campGains(b, NOON + 2 * 36e5)).toMatchObject({ kind: 'work', coins: Math.round(2 * WORK.coinsPerHour * levelCoins(b.lv)), exp: 2 * WORK.expPerHour, str: 0 })
+    const r = collectCamp(b, NOON + 5 * 36e5, g, () => 0)
+    expect(g.trainer.coins).toBe(300 + Math.round(4 * WORK.coinsPerHour * levelCoins(5)))
+    expect(r.items).toHaveLength(4)
+    expect(g.trainer.inv[r.items[0]]).toBeGreaterThanOrEqual(4)
+    expect(b.camp).toBeNull()
+  })
+  it('finds items by the full hour only, and never the word "stone"', () => {
+    expect(workItems(0.9, () => 0)).toEqual([])
+    expect(workItems(8, () => 0.99)).toEqual([])
+    const seq = [0, 0.999, 0]
+    expect(workItems(1, () => seq.shift()!)).toEqual([WORK.stones[0]])
+  })
+})
+
+describe('boss levels, level bonuses and Arceus', () => {
+  it('pays a lower level less, and only a win at the top opens the next', () => {
+    const t = newGame('x', 1).trainer
+    t.boss.rank = 5
+    const low = bossReward(t, true, 1, 3, NOON, () => 0.99, { rank: 1 })
+    const top = bossReward(t, true, 1, 3, NOON, () => 0.99)
+    expect([low.rank, top.rank]).toEqual([1, 5])
+    expect(low.coins).toBeLessThan(top.coins)
+    applyBoss(t, low, true, NOON)
+    expect(t.boss.rank).toBe(5)
+    applyBoss(t, top, true, NOON)
+    expect(t.boss.rank).toBe(6)
+  })
+  it('gives a high-level partner more coins and more damage', () => {
+    const t = newGame('x', 1).trainer
+    expect(bossReward(t, true, 1, 3, NOON, () => 0.99, { lv: 50 }).coins).toBe(Math.round(BOSS.winCoins * levelCoins(50)))
+    const a = newMon(4, {}, NOON)
+    const b = newMon(4, {}, NOON)
+    b.lv = 60
+    expect(playerStats(b, 3).dmg).toBeGreaterThan(playerStats(a, 3).dmg * 1.5)
+  })
+  it('Arceus is never beaten: it pays by the seconds survived', () => {
+    const t = newGame('x', 1).trainer
+    expect(playerStats(newMon(4, {}, NOON), ARCEUS).mult).toBe(1)
+    const short = arceusReward(t, 5)
+    const long = arceusReward(t, BOSS.arceus.candySec + 1)
+    expect([short.win, short.candy, long.win, long.candy]).toEqual([false, 0, false, 1])
+    expect(long.exp).toBeGreaterThan(short.exp)
+    applyBoss(t, long, false, NOON)
+    expect([t.boss.arc, t.boss.wins, t.inv['rare-candy']]).toEqual([BOSS.arceus.candySec + 1, 0, 1])
   })
 })

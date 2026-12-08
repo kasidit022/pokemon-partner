@@ -56,7 +56,7 @@ export function shadowRound(not: number[] = [], rnd = Math.random) {
   return { sp: answer, options: shuffle([answer, ...others], rnd) }
 }
 
-export function shadowReward(t: Trainer, correct: number, now = Date.now(), rnd = Math.random): MiniReward & { perfect: boolean; best: boolean } {
+export function shadowReward(t: Trainer, correct: number, now = Date.now()): MiniReward & { perfect: boolean; best: boolean } {
   const S = T.SHADOW
   correct = Math.max(0, Math.min(S.rounds, Math.floor(correct)))
   const perfect = correct >= S.rounds
@@ -67,7 +67,22 @@ export function shadowReward(t: Trainer, correct: number, now = Date.now(), rnd 
     bond: correct >= 3 ? S.bond : 0,
     perfect,
     best: correct > t.mini.best,
-    ...(perfect ? candy(T.CANDY.shadowPerfect, rnd) : {}),
+    ...(correct >= S.candyFrom ? { item: 'rare-candy' } : {}),
+  }
+}
+
+/* ---------- tap game ---------- */
+/** Pays by the partners tapped (bombs already taken off); a high-level partner brings home more coins. */
+export function whackReward(t: Trainer, hits: number, lv = 0, now = Date.now(), rnd = Math.random): MiniReward & { str: number } {
+  const K = T.WHACK
+  hits = Math.max(0, Math.floor(hits))
+  return {
+    ...paid(t, (hits / K.hitsPerCoin) * T.levelCoins(lv), now),
+    exp: hits * K.exp,
+    mind: 0,
+    str: hits * K.str,
+    bond: hits >= K.bondFrom ? K.bond : 0,
+    ...(hits >= K.candyFrom ? candy(K.candyChance, rnd) : {}),
   }
 }
 
@@ -95,7 +110,7 @@ export function rollFish(rnd = Math.random): Catch {
 /** How hard the catch pulls: 1 is ordinary; a rare partner fights harder. */
 export function fishFight(c: Catch) {
   if (c.kind !== 'mon') return c.kind === 'coins' ? 0.8 : 1
-  return 1.6 - (sp(c.sp).capture / 255) * 0.8 + depth(c.sp) * 0.15
+  return 1 + T.FISH.fightEase * (0.6 - (sp(c.sp).capture / 255) * 0.8 + depth(c.sp) * 0.15)
 }
 
 export function fishReward(t: Trainer, c: Catch | null, landed: boolean, now = Date.now()): MiniReward {

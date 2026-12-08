@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { animUrl, stillUrl, thumbUrl } from '../media'
+import { animUrl, isBlack, stillUrl, thumbUrl } from '../media'
 import { BOND_TIERS } from '../engine/tuning'
 import { tierIndex } from '../engine/engine'
 import { TYPE_COLOR, TYPE_TH } from '../engine/lines'
@@ -40,7 +40,7 @@ export function Sprite({ id, shiny, className, style }: { id: number; shiny?: bo
   useEffect(() => setSrc(animUrl(id, shiny)), [id, shiny])
   return (
     <img
-      className={'px ' + (className ?? '')}
+      className={'px ' + (isBlack(id) ? 'blk ' : '') + (className ?? '')}
       style={style}
       src={src}
       alt=""
@@ -55,7 +55,7 @@ export function Thumb({ id, shiny, dark }: { id: number; shiny?: boolean; dark?:
   useEffect(() => setSrc(shiny ? stillUrl(id, true) : thumbUrl(id)), [id, shiny])
   return (
     <img
-      className={'px thumb' + (dark ? ' unknown' : '')}
+      className={'px thumb' + (dark ? ' unknown' : isBlack(id) ? ' blk' : '')}
       src={src}
       alt=""
       loading="lazy"

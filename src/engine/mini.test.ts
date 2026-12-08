@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { newGame, sp } from './engine'
-import { FISH, MEMORY, MINI, SHADOW } from './tuning'
-import { applyMini, fishFight, fishPool, fishReward, memoryDeck, memoryReward, miniLeft, rollFish, shadowReward, shadowRound } from './mini'
+import { FISH, MEMORY, MINI, SHADOW, WHACK } from './tuning'
+import { applyMini, fishFight, fishPool, fishReward, memoryDeck, memoryReward, miniLeft, rollFish, shadowReward, shadowRound, whackReward } from './mini'
 
 const NOON = new Date(2026, 11, 8, 12).getTime()
 
@@ -84,11 +84,24 @@ describe('rare candy from the small games', () => {
     expect(memoryReward(t, MEMORY.pairs, 0, NOON, () => 0).item).toBe('rare-candy')
     expect(memoryReward(t, MEMORY.pairs, 0, NOON, () => 0.99).item).toBeUndefined()
     expect(memoryReward(t, MEMORY.pairs - 1, 0, NOON, () => 0).item).toBeUndefined()
-    expect(shadowReward(t, SHADOW.rounds, NOON, () => 0).item).toBe('rare-candy')
-    expect(shadowReward(t, SHADOW.rounds - 1, NOON, () => 0).item).toBeUndefined()
+    expect(shadowReward(t, SHADOW.rounds, NOON).item).toBe('rare-candy')
+    expect(shadowReward(t, SHADOW.candyFrom, NOON).item).toBe('rare-candy')
+    expect(shadowReward(t, SHADOW.candyFrom - 1, NOON).item).toBeUndefined()
   })
   it('is sometimes on the fishing line', () => {
     const seq = [0.99, 0]
     expect(rollFish(() => seq.shift()!)).toEqual({ kind: 'item', id: 'rare-candy' })
+  })
+})
+
+describe('tap game', () => {
+  it('pays by the hits, more coins to a high level, and a candy only for a high score', () => {
+    const t = newGame('x', 1, NOON).trainer
+    const r = whackReward(t, 20, 0, NOON, () => 0)
+    expect(r).toMatchObject({ coins: 20 / WHACK.hitsPerCoin, str: 20 * WHACK.str, bond: WHACK.bond })
+    expect(r.item).toBeUndefined()
+    expect(whackReward(t, 20, 50, NOON).coins).toBeGreaterThan(r.coins)
+    expect(whackReward(t, WHACK.candyFrom, 0, NOON, () => 0).item).toBe('rare-candy')
+    expect(whackReward(t, 0, 0, NOON)).toMatchObject({ coins: 0, exp: 0, bond: 0 })
   })
 })

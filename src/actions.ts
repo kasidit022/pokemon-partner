@@ -398,31 +398,34 @@ export function runnerResult(collected: number, meters: number): R.RunReward | n
 }
 
 /** Pays out a finished boss fight. `progress` is the share of the boss's HP taken off. */
-export function bossResult(win: boolean, progress: number, bossSp: number): B.BossReward | null {
+export function bossResult(win: boolean, progress: number, bossSp: number, rank?: number, sec = 0): B.BossReward | null {
   let out: B.BossReward | null = null
   store.update((g) => {
     const m = E.activeMon(g)
     E.tickMon(m)
-    const r = B.bossReward(g.trainer, win, progress, bossSp)
+    const arc = bossSp === B.ARCEUS
+    const r = arc ? B.arceusReward(g.trainer, sec) : B.bossReward(g.trainer, win, progress, bossSp, Date.now(), Math.random, { rank, lv: m.lv })
     B.applyBoss(g.trainer, r, win)
-    const cost = win ? 1 : T.BOSS.loseCost
+    // nobody chooses to meet Arceus, so that fight costs nothing
+    const cost = arc ? 0 : win ? 1 : T.BOSS.loseCost
     m.energy = E.clamp(m.energy - T.BOSS.energy * cost)
     m.hunger = E.clamp(m.hunger - T.BOSS.hunger * cost)
     m.mood = E.clamp(m.mood + (win ? T.BOSS.mood : 2))
-    E.seen(g.trainer, bossSp)
+    if (!arc) E.seen(g.trainer, bossSp)
     const ups = E.gainParty(g, m, { exp: r.exp, bond: r.bond, str: r.str })
-    E.log(m, `${win ? 'ชนะ' : 'แพ้'}บอส ${E.sp(bossSp).en}`)
+    E.log(m, arc ? `เจอ Arceus รอดได้ ${Math.floor(sec)} วินาที` : `${win ? 'ชนะ' : 'แพ้'}บอส ${E.sp(bossSp).en} ระดับ ${r.rank + 1}`)
     celebrateLevels(m, ups)
+    if (win) r.gift = E.giftBlackPika(g)?.sp
     out = r
   })
   return out
 }
 
-const MINI_COST = { memory: T.MEMORY, shadow: T.SHADOW, fish: T.FISH }
-const MINI_TH = { memory: 'จับคู่การ์ด', shadow: 'ทายเงา', fish: 'ตกปลา' }
+const MINI_COST = { memory: T.MEMORY, shadow: T.SHADOW, fish: T.FISH, whack: T.WHACK }
+const MINI_TH = { memory: 'จับคู่การ์ด', shadow: 'ทายเงา', fish: 'ตกปลา', whack: 'ตีให้ทัน' }
 
 /** Pays out a finished small game. `played` is false when it was left before anything happened: then it costs nothing. */
-export function miniResult<R extends M.MiniReward>(kind: 'memory' | 'shadow' | 'fish', r: R, played = true, got?: M.Catch | null, score?: number): R {
+export function miniResult<R extends M.MiniReward & { str?: number }>(kind: 'memory' | 'shadow' | 'fish' | 'whack', r: R, played = true, got?: M.Catch | null, score?: number): R {
   if (!played) return r
   store.update((g) => {
     const m = E.activeMon(g)
@@ -436,7 +439,7 @@ export function miniResult<R extends M.MiniReward>(kind: 'memory' | 'shadow' | '
     m.hunger = E.clamp(m.hunger - C.hunger)
     m.mood = E.clamp(m.mood + C.mood)
     const w = r.bond > 0 ? wishBonus(g, m, 'game') : { exp: 0, bond: 0 }
-    const ups = E.gainParty(g, m, { exp: r.exp + w.exp, bond: r.bond + w.bond, mind: r.mind })
+    const ups = E.gainParty(g, m, { exp: r.exp + w.exp, bond: r.bond + w.bond, mind: r.mind, str: r.str })
     E.log(m, `มินิเกม${MINI_TH[kind]}`)
     celebrateLevels(m, ups)
   })

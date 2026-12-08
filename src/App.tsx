@@ -76,6 +76,11 @@ export default function App() {
   return (
     <div className="app">
       <main>
+        <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+          <filter id="blk" colorInterpolationFilters="sRGB">
+            <feColorMatrix type="matrix" values="1.098 -1.365 1.267 0 -0.05  -0.003 0.041 0.962 0 -0.05  0.003 0.077 0.945 0 -0.04  0 0 0 1 0" />
+          </filter>
+        </svg>
         {tab === 'home' && <Home onEvolve={() => setEvolveId(g.trainer.active)} onEvolveMon={setEvolveId} />}
         {tab === 'party' && <Party onEvolve={setEvolveId} goHome={() => setTab('home')} />}
         {tab === 'dex' && <Dex />}

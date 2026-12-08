@@ -1,5 +1,5 @@
 // Boss-fight minigame: type match-ups, who the boss is, how strong both sides are, and what a fight pays. Pure rules, no React.
-import type { Mon, Trainer } from './types'
+import type { Mon, Species, Trainer } from './types'
 import * as T from './tuning'
 import { DEX, DEX_MAX, pick, sp, today } from './engine'
 
@@ -67,6 +67,18 @@ export const PATTERN: Record<string, Pattern> = {
 }
 
 /* ---------- the two sides ---------- */
+/** Arceus is not in the dex: it exists only as the boss that cannot be beaten. */
+export const ARCEUS = 493
+const ARCEUS_SP = {
+  id: ARCEUS, en: 'Arceus', ja: 'アルセウス', genus: 'Alpha Pokémon', types: ['normal'],
+  stats: { hp: 120, atk: 120, def: 120, spa: 120, spd: 120, spe: 120 },
+  capture: 3, from: null, chain: 0, baby: false, legend: true, evos: [],
+} as Species
+/** The species of a boss: any of the dex, or Arceus. */
+export const bossSpecies = (id: number) => (id === ARCEUS ? ARCEUS_SP : sp(id))
+/** Now and then Arceus turns up instead of the boss that was drawn. */
+export const rollArceus = (rnd = Math.random) => rnd() < T.BOSS.arceus.chance
+
 const IN_DEX = (id: number) => id <= DEX_MAX
 /** Bosses are fully grown; legendaries only turn up from rank 8. */
 export function pickBoss(rank: number, rnd = Math.random) {
@@ -85,15 +97,15 @@ export function rootOf(id: number) {
 export function bossStats(rank: number, bossSp?: number) {
   const B = T.BOSS
   const r = Math.max(0, Math.min(B.maxRank, rank))
-  const st = bossSp ? sp(bossSp).stats : null
+  const st = bossSp ? bossSpecies(bossSp).stats : null
   const bulk = st ? B.bossBulkBase + ((st.hp + st.def) / 2) * B.bossBulkPer : 1
   return { hp: Math.round((B.hp + r * B.hpPerRank) * bulk), rate: 1 + r * B.ratePerRank, speed: 1 + r * B.speedPerRank }
 }
 
-export function playerStats(m: Mon, bossSp: number) {
+export function playerStats(m: Mon, bossId: number) {
   const B = T.BOSS
   const mine = sp(m.sp).types
-  const theirs = sp(bossSp).types
+  const theirs = bossSpecies(bossId).types
   const mult = typeMult(mine[0], theirs)
   const resist = typeMult(theirs[0], mine) < 1
   const st = sp(m.sp).stats
@@ -118,34 +130,59 @@ export function playerStats(m: Mon, bossSp: number) {
 }
 
 /* ---------- rewards ---------- */
-export type BossReward = { win: boolean; exp: number; coins: number; capped: boolean; str: number; bond: number; rank: number; encounter: number | null; candy: number }
+export type BossReward = { win: boolean; exp: number; coins: number; capped: boolean; str: number; bond: number; rank: number; encounter: number | null; candy: number; sec?: number; gift?: number }
 
-export function bossReward(t: Trainer, win: boolean, progress: number, bossSp: number, now = Date.now(), rnd = Math.random): BossReward {
+/**
+ * What a fight pays. `o.rank` is the boss level that was fought (the highest one open if not given),
+ * `o.lv` the partner's level: a high level brings more coins and better odds on the rare candy.
+ */
+export function bossReward(t: Trainer, win: boolean, progress: number, bossSp: number, now = Date.now(), rnd = Math.random, o: { rank?: number; lv?: number } = {}): BossReward {
   const B = T.BOSS
-  const rank = t.boss.rank
+  const rank = Math.max(0, Math.min(t.boss.rank, o.rank ?? t.boss.rank))
+  const lv = o.lv ?? 0
   const p = Math.max(0, Math.min(1, progress))
   if (!win) return { win, exp: Math.round(B.loseExp * p), coins: 0, capped: false, str: Math.round(B.str * p * 0.5), bond: p >= 0.25 ? 1 : 0, rank, encounter: null, candy: 0 }
   const paid = (t.boss.d === today(now) ? t.boss.n : 0) < B.paidWinsPerDay
   return {
     win,
     exp: B.winExp + rank * B.winExpPerRank,
-    coins: paid ? B.winCoins + rank * B.winCoinsPerRank : 0,
+    coins: paid ? Math.round((B.winCoins + rank * B.winCoinsPerRank) * T.levelCoins(lv)) : 0,
     capped: !paid,
     str: B.str,
     bond: B.bond,
     rank,
-    encounter: !sp(bossSp).legend && rnd() < B.encounterChance ? rootOf(bossSp) : null,
-    candy: sp(bossSp).legend || rnd() < T.CANDY.bossChance + rank * T.CANDY.bossChancePerRank ? 1 : 0,
+    encounter: !bossSpecies(bossSp).legend && rnd() < B.encounterChance ? rootOf(bossSp) : null,
+    candy: bossSpecies(bossSp).legend || rnd() < T.CANDY.bossChance + rank * T.CANDY.bossChancePerRank + lv * T.LEVEL.drop ? 1 : 0,
   }
 }
 
 export function applyBoss(t: Trainer, r: BossReward, win: boolean, now = Date.now()) {
   const d = today(now)
   if (t.boss.d !== d) t.boss = { ...t.boss, d, n: 0 }
+  if (r.candy) t.inv['rare-candy'] = (t.inv['rare-candy'] ?? 0) + r.candy
+  if (r.sec !== undefined) t.boss.arc = Math.max(t.boss.arc ?? 0, Math.floor(r.sec))
   if (!win) return
   t.boss.n++
   t.boss.wins++
-  t.boss.rank = Math.min(T.BOSS.maxRank, t.boss.rank + 1)
+  // only a win at the highest level open opens the next one
+  if (r.rank >= t.boss.rank) t.boss.rank = Math.min(T.BOSS.maxRank, t.boss.rank + 1)
   t.coins += r.coins
-  if (r.candy) t.inv['rare-candy'] = (t.inv['rare-candy'] ?? 0) + r.candy
+}
+
+/** The fight against Arceus is always lost: it pays by the seconds the partner lasted. */
+export function arceusReward(t: Trainer, sec: number): BossReward {
+  const K = T.BOSS.arceus
+  sec = Math.max(0, sec)
+  return {
+    win: false,
+    exp: Math.round(Math.min(sec, K.expMaxSec) * K.expPerSec),
+    coins: 0,
+    capped: false,
+    str: sec >= 10 ? K.str : 0,
+    bond: sec >= 10 ? K.bond : 0,
+    rank: t.boss.rank,
+    encounter: null,
+    candy: sec >= K.candySec ? 1 : 0,
+    sec,
+  }
 }

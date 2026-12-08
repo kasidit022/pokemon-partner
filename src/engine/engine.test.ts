@@ -132,3 +132,20 @@ describe('bag', () => {
     expect(E2.itemSpecies('sun-stone').map((s) => s.en)).toEqual(['Gloom', 'Sunkern'])
   })
 })
+describe('black Pikachu', () => {
+  it('is given once, after a boss win with the boss level it asks for open', async () => {
+    const { giftBlackPika, newGame, sp, wildWeights, eggSpecies, DEX } = await import('./engine')
+    const { BLACK_PIKA } = await import('./tuning')
+    const g = newGame('x', 1)
+    expect(giftBlackPika(g)).toBeNull()
+    g.trainer.boss.rank = BLACK_PIKA.rank
+    const m = giftBlackPika(g)!
+    expect([m.sp, m.lv, m.fav, sp(m.sp).en]).toEqual([BLACK_PIKA.id, BLACK_PIKA.lv, true, 'Black Pikachu'])
+    expect(giftBlackPika(g)).toBeNull()
+    expect(g.mons).toHaveLength(2)
+    expect(g.trainer.seen).not.toContain(BLACK_PIKA.id)
+    expect(DEX.some((s) => s.id === BLACK_PIKA.id)).toBe(false)
+    expect(wildWeights().some(([id]) => id === BLACK_PIKA.id)).toBe(false)
+    expect(eggSpecies(() => 0.5)).not.toBe(BLACK_PIKA.id)
+  })
+})

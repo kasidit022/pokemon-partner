@@ -13,7 +13,7 @@ import FitSheet from './Fit'
 import BagSheet from './Bag'
 import Runner from './Runner'
 import Boss from './Boss'
-import { Fishing, Memory, Shadow } from './Mini'
+import { Fishing, Memory, Shadow, Whack } from './Mini'
 import { runnerLeft } from '../engine/runner'
 
 type Fx = { id: number; glyph: string; color: string; left: number; bottom: number; dx: number; delay: number }
@@ -306,7 +306,7 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
   const [result, setResult] = useState('')
   const [run, setRun] = useState(false)
   const [boss, setBoss] = useState(false)
-  const [mini, setMini] = useState<'' | 'memory' | 'shadow' | 'fish'>('')
+  const [mini, setMini] = useState<'' | 'memory' | 'shadow' | 'fish' | 'whack'>('')
   const t = g.trainer
   const sp = E.sp(m.sp)
   const n = m.lv >= 100 ? 1 : m.exp / T.expToNext(m.lv)
@@ -453,6 +453,15 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
           ตกปลา
           <small>หาโปเกมอนน้ำ</small>
         </button>
+        <button className="act" onClick={() => setMini('whack')} disabled={!!m.act}>
+          <span className="dot" style={{ background: '#d97a1e' }}>
+            <svg viewBox="0 0 24 24">
+              <path d="M5 9l7-4 3 5-7 4zM11 12l6 7" stroke="#fff" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </span>
+          ตีให้ทัน
+          <small>ฝึกพลังหมัด</small>
+        </button>
       </section>
 
       <button className="card fitbtn" onClick={() => setSheet('fit')}>
@@ -528,6 +537,7 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
       <Memory open={mini === 'memory'} onClose={() => setMini('')} />
       <Shadow open={mini === 'shadow'} onClose={() => setMini('')} />
       <Fishing open={mini === 'fish'} onClose={() => setMini('')} />
+      <Whack open={mini === 'whack'} onClose={() => setMini('')} />
       <BagSheet open={sheet === 'bag'} onClose={() => setSheet('')} onEvolve={onEvolveMon} />
 
       <Sheet open={sheet === 'result'} title="เสร็จแล้ว!" onClose={() => setSheet('')}>

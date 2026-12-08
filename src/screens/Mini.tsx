@@ -33,7 +33,7 @@ function Shell(p: { label: string; stats: ReactNode; phase: Phase; onStop: () =>
   )
 }
 
-function Loot({ r, extra }: { r: M.MiniReward; extra?: ReactNode }) {
+function Loot({ r, extra }: { r: M.MiniReward & { str?: number }; extra?: ReactNode }) {
   const g = useGame()!
   return (
     <ul className="loot">
@@ -55,9 +55,9 @@ function Loot({ r, extra }: { r: M.MiniReward; extra?: ReactNode }) {
         <b>+{r.exp * T.RATE.exp}</b>
       </li>
       <li>
-        <span>จิตใจ · ความสนิท</span>
+        <span>{r.str !== undefined ? 'พลังหมัด' : 'จิตใจ'} · ความสนิท</span>
         <b>
-          +{r.mind} · +{r.bond * T.RATE.bond}
+          +{r.str ?? r.mind} · +{r.bond * T.RATE.bond}
         </b>
       </li>
     </ul>
@@ -245,6 +245,10 @@ export function Shadow({ open, onClose }: Props) {
   const score = useRef(0)
   const pickedRef = useRef<number | null>(null)
   const wait = useRef<ReturnType<typeof setTimeout>>()
+  // every question of the round is drawn at the start, so that its pictures can load ahead of time
+  const rounds = useRef<ReturnType<typeof M.shadowRound>[]>([])
+  const pre = useRef<HTMLImageElement[]>([])
+  const [shown, setShown] = useState(false) // the picture is on screen: only then does the clock run
 
   useEffect(() => {
     if (!open) return
@@ -264,19 +268,24 @@ export function Shadow({ open, onClose }: Props) {
   }, [])
 
   const ask = (i: number) => {
-    const next = M.shadowRound(used.current)
-    used.current.push(next.sp)
-    setQ(next)
+    setQ(rounds.current[i])
     setN(i)
     pickedRef.current = null
     setPicked(null)
     setLeft(C.seconds)
+    setShown(false)
+    end.current = Infinity
+  }
+  const onShown = () => {
+    if (shown) return
     end.current = Date.now() + C.seconds * 1000
+    setShown(true)
   }
 
   const answer = useCallback(
     (id: number) => {
       if (pickedRef.current !== null) return
+      clearTimeout(wait.current)
       pickedRef.current = id
       setPicked(id)
       const right = id === q.sp
@@ -285,7 +294,7 @@ export function Shadow({ open, onClose }: Props) {
         setCorrect(score.current)
         chime([880, 1175], 70, 'sine')
       } else beep(180, 0.2, 'sawtooth', 0.04)
-      wait.current = setTimeout(() => (n + 1 >= C.rounds ? finish() : ask(n + 1)), right ? 800 : 1300)
+      wait.current = setTimeout(() => (n + 1 >= C.rounds ? finish() : ask(n + 1)), right ? 450 : 1000)
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [q, n, finish],
@@ -293,18 +302,34 @@ export function Shadow({ open, onClose }: Props) {
 
   useEffect(() => {
     if (!open || phase !== 'play' || picked !== null) return
+    // a picture that never arrives (no network) must not hold the round up
+    if (!shown) {
+      const late = setTimeout(onShown, 2500)
+      return () => clearTimeout(late)
+    }
     const t = setInterval(() => {
       const s = Math.max(0, (end.current - Date.now()) / 1000)
       setLeft(s)
       if (s <= 0) answer(0)
     }, 80)
     return () => clearInterval(t)
-  }, [open, phase, picked, answer])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, phase, picked, answer, shown])
 
   const start = () => {
     const why = refusal()
     if (why) return setNote(why)
     used.current = []
+    rounds.current = Array.from({ length: C.rounds }, () => {
+      const r = M.shadowRound(used.current)
+      used.current.push(r.sp)
+      return r
+    })
+    pre.current = rounds.current.map((r) => {
+      const im = new Image()
+      im.src = stillUrl(r.sp)
+      return im
+    })
     score.current = 0
     setCorrect(0)
     setNote('')
@@ -332,7 +357,7 @@ export function Shadow({ open, onClose }: Props) {
         {phase === 'play' && (
           <>
             <div className="shadowbox">
-              <img className={'px' + (picked === null ? ' dark' : '')} src={stillUrl(q.sp)} alt="" draggable={false} />
+              <img key={q.sp} className={'px' + (picked === null ? ' dark' : '')} style={{ visibility: shown ? 'visible' : 'hidden' }} src={stillUrl(q.sp)} alt="" draggable={false} onLoad={onShown} onError={onShown} />
               <i style={{ width: (left / C.seconds) * 100 + '%' }} />
             </div>
             <div className="shadowopts">
@@ -340,14 +365,14 @@ export function Shadow({ open, onClose }: Props) {
                 <button
                   key={id}
                   className={'btn' + (picked !== null && id === q.sp ? ' right' : picked === id ? ' wrong' : '')}
-                  disabled={picked !== null}
-                  onClick={() => answer(id)}
+                  disabled={picked !== null || !shown}
+                  onPointerDown={() => answer(id)}
                 >
                   {E.sp(id).en}
                 </button>
               ))}
             </div>
-            <p className="hint center">{picked === null ? 'ตัวนี้คือใคร?' : picked === q.sp ? 'ถูกต้อง!' : picked === 0 ? `หมดเวลา! คำตอบคือ ${E.sp(q.sp).en}` : `ผิด! คำตอบคือ ${E.sp(q.sp).en}`}</p>
+            <p className="hint center">{!shown ? 'กำลังโหลดรูป...' : picked === null ? 'ตัวนี้คือใคร?' : picked === q.sp ? 'ถูกต้อง!' : picked === 0 ? `หมดเวลา! คำตอบคือ ${E.sp(q.sp).en}` : `ผิด! คำตอบคือ ${E.sp(q.sp).en}`}</p>
           </>
         )}
 
@@ -368,7 +393,7 @@ export function Shadow({ open, onClose }: Props) {
                 ดูเงาแล้วเลือกชื่อให้ถูกจาก 4 ตัวเลือก <b>{C.rounds} ข้อ</b> ข้อละ <b>{C.seconds} วินาที</b>
               </li>
               <li>
-                ตอบถูกได้<b>จิตใจ</b> EXP และเหรียญ ถูกครบทุกข้อได้เหรียญเพิ่ม {C.perfectCoins}
+                ตอบถูกได้<b>จิตใจ</b> EXP และเหรียญ ถูกครบทุกข้อได้เหรียญเพิ่ม {C.perfectCoins} · ถูก <b>{C.candyFrom} ข้อขึ้นไปได้แรร์แคนดี้</b>แน่นอน
               </li>
             </ul>
             <Cost c={C} />
@@ -663,6 +688,166 @@ export function Fishing({ open, onClose }: Props) {
             </button>
             <button className="btn ghost" onClick={leave}>
               {caught.current.length ? `กลับไปจับ (${caught.current.length} ตัว)` : 'กลับ'}
+            </button>
+          </>
+        )}
+      </div>
+    </Shell>
+  )
+}
+
+/* ---------- tap game ---------- */
+type Hole = { sp: number; bomb: boolean; until: number; hit: number } | null
+const BOMB = 100 // Voltorb
+
+export function Whack({ open, onClose }: Props) {
+  const C = T.WHACK
+  const g = useGame()!
+  const m = E.activeMon(g)
+  const refusal = useRefusal()
+  const [phase, setPhase] = useState<Phase>('ready')
+  const [holes, setHoles] = useState<Hole[]>(() => Array(9).fill(null))
+  const [score, setScore] = useState(0)
+  const [left, setLeft] = useState(C.seconds)
+  const [note, setNote] = useState('')
+  const [reward, setReward] = useState<ReturnType<typeof M.whackReward> | null>(null)
+  const w = useRef({ holes: Array(9).fill(null) as Hole[], score: 0, end: 0, next: 0 })
+
+  useEffect(() => {
+    if (!open) return
+    setPhase('ready')
+    setReward(null)
+    setNote('')
+  }, [open])
+
+  const finish = useCallback(() => {
+    if (!w.current.end) return // already paid
+    w.current.end = 0
+    const n = w.current.score
+    const r = A.miniResult('whack', M.whackReward(g.trainer, n, m.lv), n > 0)
+    setReward(r)
+    if (n >= C.bondFrom) chime([659, 784, 1046, 1319])
+    setPhase('over')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [m.lv])
+
+  const start = () => {
+    const why = refusal()
+    if (why) return setNote(why)
+    setNote('')
+    setReward(null)
+    const now = Date.now()
+    w.current = { holes: Array(9).fill(null), score: 0, end: now + C.seconds * 1000, next: now + 500 }
+    setHoles(w.current.holes)
+    setScore(0)
+    setLeft(C.seconds)
+    setPhase('play')
+  }
+
+  useEffect(() => {
+    if (!open || phase !== 'play') return
+    const id = setInterval(() => {
+      const s = w.current
+      const now = Date.now()
+      if (now >= s.end) return finish()
+      // the game speeds up from the first second to the last
+      const k = 1 - Math.max(0, s.end - now) / (C.seconds * 1000)
+      const lerp = (a: number[]) => (a[0] + (a[1] - a[0]) * k) * 1000
+      const hs = s.holes.map((h) => (h && now < (h.hit ? h.hit + 220 : h.until) ? h : null))
+      if (now >= s.next) {
+        const empty = hs.map((h, i) => (h ? -1 : i)).filter((i) => i >= 0)
+        if (empty.length) {
+          const bomb = Math.random() < C.bombChance
+          hs[empty[Math.floor(Math.random() * empty.length)]] = { sp: bomb ? BOMB : 1 + Math.floor(Math.random() * E.DEX_MAX), bomb, until: now + lerp(C.showSec), hit: 0 }
+        }
+        s.next = now + lerp(C.gapSec)
+      }
+      s.holes = hs
+      setHoles(hs)
+      setLeft((s.end - now) / 1000)
+    }, 60)
+    return () => clearInterval(id)
+  }, [open, phase, C, finish])
+
+  const tap = (i: number) => {
+    const s = w.current
+    const h = s.holes[i]
+    if (phase !== 'play' || !h || h.hit) return
+    h.hit = Date.now()
+    if (h.bomb) {
+      s.score = Math.max(0, s.score - 3)
+      s.end -= C.bombSec * 1000
+      beep(140, 0.25, 'sawtooth', 0.06)
+    } else {
+      s.score++
+      beep(700 + (s.score % 6) * 70, 0.05, 'square', 0.04)
+    }
+    setScore(s.score)
+    setHoles([...s.holes])
+  }
+
+  if (!open) return null
+  return (
+    <Shell
+      label="มินิเกมตีให้ทัน"
+      phase={phase}
+      onStop={finish}
+      onClose={onClose}
+      stats={
+        <>
+          <span className="runstat">ตีได้ {score}</span>
+          <span className={'runstat' + (left < 6 && phase === 'play' ? ' warn' : '')}>{Math.max(0, Math.ceil(left))} วิ</span>
+        </>
+      }
+    >
+      <div className="runpanel">
+        {phase === 'play' && (
+          <div className="memgrid whack">
+            {holes.map((h, i) => (
+              <button key={i} className={'memcard up' + (h?.hit ? (h.bomb ? ' boom' : ' ok') : '')} onPointerDown={() => tap(i)} aria-label={h ? (h.bomb ? 'ระเบิด' : E.sp(h.sp).en) : 'หลุมว่าง'}>
+                {h && <img className="px" src={stillUrl(h.sp)} alt="" draggable={false} />}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {phase === 'ready' && (
+          <>
+            <div className="minihero">
+              <Sprite id={m.sp} shiny={m.shiny} />
+            </div>
+            {note && <p className="toastline">{note}</p>}
+            <button className="btn red" onClick={start}>
+              เริ่มเลย!
+            </button>
+            <button className="btn ghost" onClick={onClose}>
+              กลับ
+            </button>
+            <ul className="runhelp">
+              <li>
+                โปเกมอนจะโผล่จากช่องทั้ง 9 <b>แตะให้ทัน</b>ก่อนมันมุดกลับ มีเวลา <b>{C.seconds} วินาที</b> ยิ่งท้ายเกมยิ่งเร็ว
+              </li>
+              <li>
+                ห้ามแตะ <b>Voltorb</b>: โดนแล้วเสีย 3 แต้มและเวลา {C.bombSec} วินาที
+              </li>
+              <li>
+                ได้<b>พลังหมัด</b> EXP และเหรียญตามแต้ม (เลเวล {m.lv} ได้เหรียญ +{Math.round(m.lv * T.LEVEL.coins * 100)}%) · ตีได้ {C.candyFrom} ขึ้นไปมีลุ้นแรร์แคนดี้
+              </li>
+            </ul>
+            <Cost c={C} />
+          </>
+        )}
+
+        {phase === 'over' && reward && (
+          <>
+            <p className="result">ตีได้ {score} ตัว!</p>
+            <Loot r={reward} />
+            {note && <p className="toastline">{note}</p>}
+            <button className="btn red" onClick={start}>
+              เล่นอีกรอบ
+            </button>
+            <button className="btn ghost" onClick={onClose}>
+              กลับ
             </button>
           </>
         )}

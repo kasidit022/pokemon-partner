@@ -7,6 +7,7 @@ import type { Mon } from '../engine/types'
 import { Bar, Hearts, Sheet, Sprite, Thumb, TypeChip, mmss, useNow } from '../components/common'
 import * as Camp from '../engine/camp'
 import { chime } from '../media'
+import { itemName } from '../engine/items'
 
 export default function Party({ onEvolve, goHome }: { onEvolve: (monId: string) => void; goHome: () => void }) {
   const g = useGame()!
@@ -41,7 +42,7 @@ export default function Party({ onEvolve, goHome }: { onEvolve: (monId: string) 
               <span className="sub">
                 Lv.{m.lv} {m.id === g.trainer.active ? '· คู่หูหลัก' : ''}
                 {m.sleeping ? ' · หลับอยู่' : ''}
-                {m.camp ? ' · อยู่ค่ายมวย' : ''}
+                {m.camp ? ` · อยู่${Camp.AWAY_TH[Camp.kindOf(m)]}` : ''}
               </span>
               <Hearts bond={m.bond} />
               <div className="minibars">
@@ -110,9 +111,9 @@ function MonSheet({ mon, onClose, onEvolve, goHome }: { mon: Mon | null; onClose
   const activeBusy = !!E.activeMon(g).act
   const camp = Camp.campGains(mon, now)
   const CAMP_WHY: Record<string, string> = {
-    active: 'คู่หูหลักไปค่ายไม่ได้ ตั้งตัวอื่นเป็นคู่หูหลักก่อน',
+    active: 'คู่หูหลักไปไม่ได้ ตั้งตัวอื่นเป็นคู่หูหลักก่อน',
     busy: 'ตัวนี้ยังไม่ว่าง',
-    full: `ค่ายเต็มแล้ว (${T.CAMP.slots} ที่)`,
+    full: 'ที่เต็มแล้ว รับตัวที่ไปอยู่กลับมาก่อน',
     coins: 'เหรียญไม่พอ',
   }
 
@@ -221,49 +222,53 @@ function MonSheet({ mon, onClose, onEvolve, goHome }: { mon: Mon | null; onClose
           {armed ? 'แน่ใจ? แตะอีกครั้งเพื่อปล่อย' : 'ปล่อยกลับธรรมชาติ'}
         </button>
       </div>
-      <h4>ค่ายมวย</h4>
+      <h4>{mon.camp ? Camp.AWAY_TH[camp.kind] : 'ค่ายมวย · ทำงาน'}</h4>
       {mon.camp ? (
         <>
           <Bar value={(camp.hours / mon.camp.hours) * 100} color="var(--red)" />
           <p className="hint">
-            {camp.done ? 'ฝึกครบแล้ว' : `เหลืออีก ${mmss(camp.left)}`} · ได้แล้ว EXP +{camp.exp} · พลังหมัด +{camp.str} · ความอึด +{camp.sta}
+            {camp.done ? 'ครบเวลาแล้ว' : `เหลืออีก ${mmss(camp.left)}`} · ได้แล้ว {Camp.gainsText(camp)}
           </p>
           <button
             className={'btn' + (camp.done ? ' red' : '')}
             onClick={() => {
-              store.update(() => {
-                const r = Camp.collectCamp(mon)
-                setMsg(`กลับมาแล้ว: EXP +${r.exp} · พลังหมัด +${r.str} · ความอึด +${r.sta}${r.ups ? ` · เลเวลอัปเป็น ${mon.lv}!` : ''}`)
+              store.update((gg) => {
+                const r = Camp.collectCamp(mon, Date.now(), gg)
+                setMsg(`กลับมาแล้ว: ${Camp.gainsText(r)}${r.items.length ? ` · ได้ ${r.items.map(itemName).join(', ')}` : ''}${r.ups ? ` · เลเวลอัปเป็น ${mon.lv}!` : ''}`)
                 if (r.ups) chime([660, 880, 1046])
               })
             }}
           >
-            {camp.done ? 'รับกลับบ้าน' : 'รับกลับก่อนเวลา (ได้เท่าที่ฝึกไป)'}
+            {camp.done ? 'รับกลับบ้าน' : 'รับกลับก่อนเวลา (ได้เท่าที่ทำไป)'}
           </button>
         </>
       ) : (
-        <>
-          <p className="hint">
-            ส่งไปฝึกเองตามเวลาจริง ปิดแอปได้ ชั่วโมงละ EXP +{T.CAMP.expPerHour} · พลังหมัด +{T.CAMP.strPerHour} · ความอึด +{T.CAMP.staPerHour} (ค่ายรับได้ {T.CAMP.slots} ตัว)
-          </p>
-          <div className="opts camp">
-            {T.CAMP.hours.map((h) => (
-              <button
-                key={h}
-                className="opt"
-                onClick={() => {
-                  const why = Camp.campError(g, mon, h)
-                  if (why) return setMsg(CAMP_WHY[why])
-                  store.update((gg) => void Camp.sendToCamp(gg, mon, h))
-                  setMsg(`ส่ง ${E.displayName(mon)} เข้าค่ายมวย ${h} ชั่วโมงแล้ว`)
-                }}
-              >
-                {h} ชม.
-                <small>{Camp.campFee(h)} เหรียญ</small>
-              </button>
-            ))}
+        (['camp', 'work'] as Camp.AwayKind[]).map((kind) => (
+          <div key={kind}>
+            <p className="hint">
+              {kind === 'work'
+                ? `ไปทำงาน: ชั่วโมงละ เหรียญ +${T.WORK.coinsPerHour} · EXP +${T.WORK.expPerHour} และลุ้นไอเทม (รับได้ ${T.WORK.slots} ตัว)`
+                : `ค่ายมวย: ชั่วโมงละ EXP +${T.CAMP.expPerHour} · พลังหมัด +${T.CAMP.strPerHour} · ความอึด +${T.CAMP.staPerHour} (รับได้ ${T.CAMP.slots} ตัว)`}
+            </p>
+            <div className="opts camp">
+              {(kind === 'work' ? T.WORK : T.CAMP).hours.map((h) => (
+                <button
+                  key={h}
+                  className="opt"
+                  onClick={() => {
+                    const why = Camp.campError(g, mon, h, kind)
+                    if (why) return setMsg(CAMP_WHY[why])
+                    store.update((gg) => void Camp.sendToCamp(gg, mon, h, Date.now(), kind))
+                    setMsg(`ส่ง ${E.displayName(mon)} ไป${Camp.AWAY_TH[kind]} ${h} ชั่วโมงแล้ว`)
+                  }}
+                >
+                  {h} ชม.
+                  <small>{kind === 'work' ? 'ทำงาน' : 'ฝึกมวย'} · ฟรี</small>
+                </button>
+              ))}
+            </div>
           </div>
-        </>
+        ))
       )}
       {msg && <p className="hint">{msg}</p>}
       {(isActive || mon.fav) && <p className="hint">ปล่อยคู่หูหลักหรือตัวในรายการโปรดไม่ได้</p>}
