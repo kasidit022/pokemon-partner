@@ -45,7 +45,7 @@ export function campGains(m: Mon, now = Date.now()) {
     exp: Math.round(hours * cfg(kind).expPerHour),
     str: work ? 0 : Math.round(hours * T.CAMP.strPerHour),
     sta: work ? 0 : Math.round(hours * T.CAMP.staPerHour),
-    coins: work ? Math.round(hours * T.WORK.coinsPerHour * T.levelCoins(m.lv)) : 0,
+    coins: work ? Math.round(hours * T.WORK.coinsPerHour * T.levelCoins(m.lv, m.held)) : 0,
   }
 }
 

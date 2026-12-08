@@ -7,7 +7,8 @@ import type { Mon } from '../engine/types'
 import { Bar, Hearts, Sheet, Sprite, Thumb, TypeChip, mmss, useNow } from '../components/common'
 import * as Camp from '../engine/camp'
 import { chime } from '../media'
-import { itemName } from '../engine/items'
+import { ITEMS, itemName } from '../engine/items'
+import * as A from '../actions'
 
 export default function Party({ onEvolve, goHome }: { onEvolve: (monId: string) => void; goHome: () => void }) {
   const g = useGame()!
@@ -140,6 +141,17 @@ function MonSheet({ mon, onClose, onEvolve, goHome }: { mon: Mon | null; onClose
           </div>
         </div>
       </div>
+      <label className="field">
+        ของสวมใส่
+        <select value={mon.held ?? ''} onChange={(e) => A.setHeld(mon.id, e.target.value)}>
+          <option value="">ไม่สวมอะไร</option>
+          {ITEMS.filter((i) => i.group === 'held' && (i.id === mon.held || (g.trainer.inv[i.id] ?? 0) > 0)).map((i) => (
+            <option key={i.id} value={i.id}>
+              {i.name} · {i.desc.replace('สวมแล้ว', '')}
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="field">
         ชื่อเล่น
         <input

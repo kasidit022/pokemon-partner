@@ -73,11 +73,11 @@ export function shadowReward(t: Trainer, correct: number, now = Date.now()): Min
 
 /* ---------- tap game ---------- */
 /** Pays by the partners tapped (bombs already taken off); a high-level partner brings home more coins. */
-export function whackReward(t: Trainer, hits: number, lv = 0, now = Date.now(), rnd = Math.random): MiniReward & { str: number } {
+export function whackReward(t: Trainer, hits: number, lv = 0, now = Date.now(), rnd = Math.random, held?: string): MiniReward & { str: number } {
   const K = T.WHACK
   hits = Math.max(0, Math.floor(hits))
   return {
-    ...paid(t, (hits / K.hitsPerCoin) * T.levelCoins(lv), now),
+    ...paid(t, (hits / K.hitsPerCoin) * T.levelCoins(lv, held), now),
     exp: hits * K.exp,
     mind: 0,
     str: hits * K.str,

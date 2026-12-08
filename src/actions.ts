@@ -6,6 +6,7 @@ import * as R from './engine/runner'
 import * as P from './engine/play'
 import * as B from './engine/boss'
 import * as M from './engine/mini'
+import * as G from './engine/battle'
 import { item } from './engine/items'
 import { line, TYPE_FX, WISH } from './engine/lines'
 import { beep, chime } from './media'
@@ -404,8 +405,9 @@ export function bossResult(win: boolean, progress: number, bossSp: number, rank?
     const m = E.activeMon(g)
     E.tickMon(m)
     const arc = bossSp === B.ARCEUS
-    const r = arc ? B.arceusReward(g.trainer, sec) : B.bossReward(g.trainer, win, progress, bossSp, Date.now(), Math.random, { rank, lv: m.lv })
+    const r = arc ? B.arceusReward(g.trainer, sec) : B.bossReward(g.trainer, win, progress, bossSp, Date.now(), Math.random, { rank, lv: m.lv, held: m.held })
     B.applyBoss(g.trainer, r, win)
+    E.stat(g.trainer, arc ? 'arceus' : 'bossFights')
     // nobody chooses to meet Arceus, so that fight costs nothing
     const cost = arc ? 0 : win ? 1 : T.BOSS.loseCost
     m.energy = E.clamp(m.energy - T.BOSS.energy * cost)
@@ -433,6 +435,10 @@ export function miniResult<R extends M.MiniReward & { str?: number }>(kind: 'mem
     const C = MINI_COST[kind]
     M.applyMini(g.trainer, r.coins)
     if (kind === 'shadow' && score !== undefined) g.trainer.mini.best = Math.max(g.trainer.mini.best, score)
+    E.stat(g.trainer, kind)
+    if (kind === 'whack' && score !== undefined) E.statMax(g.trainer, 'whackBest', score)
+    if (kind === 'memory' && (r as { clear?: boolean }).clear) E.stat(g.trainer, 'memoryClear')
+    if (kind === 'fish' && got) E.stat(g.trainer, 'fishLanded')
     if (got?.kind === 'item') g.trainer.inv[got.id] = (g.trainer.inv[got.id] ?? 0) + 1
     if (r.item) g.trainer.inv[r.item] = (g.trainer.inv[r.item] ?? 0) + 1
     m.energy = E.clamp(m.energy - C.energy)
@@ -460,6 +466,35 @@ export function useCandy(monId: string) {
     ui.fx('★', '#ffc93c', 6)
   })
   return ok
+}
+
+/** Pays out a finished gym battle. */
+export function gymResult(i: number, win: boolean): G.GymReward | null {
+  let out: G.GymReward | null = null
+  store.update((g) => {
+    const m = E.activeMon(g)
+    E.tickMon(m)
+    const r = G.gymReward(g.trainer, i, win)
+    G.applyGym(g.trainer, i, r)
+    E.stat(g.trainer, win ? 'gymWins' : 'gymLosses')
+    m.energy = E.clamp(m.energy - T.GYM.energy)
+    m.hunger = E.clamp(m.hunger - T.GYM.hunger)
+    m.mood = E.clamp(m.mood + (win ? T.GYM.mood : 2))
+    E.trained(g.trainer)
+    const ups = E.gainParty(g, m, { exp: r.exp, bond: win ? T.GYM.bond : 1, str: win ? T.GYM.str : 0 })
+    E.log(m, `${win ? 'ชนะ' : 'แพ้'}${G.GYMS[i].name}${r.first ? ' ได้เข็มกลัด!' : ''}`)
+    celebrateLevels(m, ups)
+    out = r
+  })
+  return out
+}
+
+/** Puts a held item on a partner, or takes it off with ''. */
+export function setHeld(monId: string, id: string) {
+  store.update((g) => {
+    const m = g.mons.find((x) => x.id === monId)
+    if (m && E.setHeld(g, m, id)) beep(880, 0.06, 'sine', 0.04)
+  })
 }
 
 /** The beaten boss's kind turns up to be caught. */

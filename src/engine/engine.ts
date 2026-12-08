@@ -139,7 +139,7 @@ export function gain(m: Mon, g: Gain) {
   m.sta += g.sta ?? 0
   m.mind += g.mind ?? 0
   m.bond = Math.min(T.BOND_MAX, m.bond + (g.bond ?? 0))
-  m.exp += g.exp ?? 0
+  m.exp += (g.exp ?? 0) * (m.held === 'lucky-egg' ? T.HELD.egg : 1)
   let ups = 0
   while (m.lv < 100 && m.exp >= T.expToNext(m.lv)) {
     m.exp -= T.expToNext(m.lv)
@@ -173,10 +173,31 @@ export function useCandy(g: Game, m: Mon, now = Date.now()) {
   const inv = g.trainer.inv
   if ((inv['rare-candy'] ?? 0) <= 0 || m.lv >= 100) return false
   inv['rare-candy']--
+  stat(g.trainer, 'candy')
   m.lv++
   if (m.lv >= 100) m.exp = 0
   log(m, `กินแรร์แคนดี้ เลเวลอัปเป็น ${m.lv}`, now)
   return true
+}
+
+/** Puts a held item on `m` (or takes it off with ''): the one it wore goes back to the bag. */
+export function setHeld(g: Game, m: Mon, id: string) {
+  const inv = g.trainer.inv
+  if (id && (inv[id] ?? 0) <= 0) return false
+  if (m.held) inv[m.held] = (inv[m.held] ?? 0) + 1
+  if (id) inv[id]--
+  m.held = id || undefined
+  return true
+}
+
+/** Statistics: add to a counter, or keep the best value. */
+export function stat(t: Trainer, key: string, n = 1) {
+  t.stats ??= {}
+  t.stats[key] = (t.stats[key] ?? 0) + n
+}
+export function statMax(t: Trainer, key: string, v: number) {
+  t.stats ??= {}
+  t.stats[key] = Math.max(t.stats[key] ?? 0, v)
 }
 
 export function log(m: Mon, x: string, now = Date.now()) {

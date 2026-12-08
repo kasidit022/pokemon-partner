@@ -9,6 +9,7 @@ const GROUPS: [Item['group'], string][] = [
   ['food', 'อาหาร'],
   ['ball', 'บอล'],
   ['boost', 'ของพิเศษ'],
+  ['held', 'ของสวมใส่'],
   ['evo', 'ไอเทมวิวัฒนาการ'],
 ]
 
@@ -51,6 +52,7 @@ export default function BagSheet({ open, onClose, onEvolve }: { open: boolean; o
         return (
           <section key={gid} className="bagsec">
             <h4>{label}</h4>
+            {gid === 'held' && <p className="hint baghint">สวมให้โปเกมอนได้ที่หน้าปาร์ตี้: แตะตัวที่ต้องการ แล้วเลือกที่ช่อง "ของสวมใส่"</p>}
             {gid === 'ball' && <p className="hint baghint">ใช้ตอนเจอโปเกมอนป่าหลังเดินหรือวิ่ง จะมีปุ่มโยนบอลขึ้นมาเอง</p>}
             {list.map((i) => {
               const users = gid === 'evo' ? E.itemUsers(g, i.id) : []

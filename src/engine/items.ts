@@ -1,5 +1,5 @@
 export type Food = { h: number; m: number; buff?: boolean }
-export type Item = { id: string; name: string; price: number; desc: string; food?: Food; ball?: number; free?: boolean; group: 'food' | 'ball' | 'boost' | 'evo' }
+export type Item = { id: string; name: string; price: number; desc: string; food?: Food; ball?: number; free?: boolean; group: 'food' | 'ball' | 'boost' | 'held' | 'evo' }
 
 export const ITEMS: Item[] = [
   { id: 'berry', name: 'เบอร์รี่', price: 0, free: true, group: 'food', desc: 'อิ่ม +15 · อารมณ์ +6 (ไม่จำกัด)', food: { h: 15, m: 6 } },
@@ -9,6 +9,11 @@ export const ITEMS: Item[] = [
   { id: 'pokeball', name: 'โปเกบอล', price: 15, group: 'ball', desc: 'ใช้จับโปเกมอนป่า', ball: 1 },
   { id: 'greatball', name: 'ซูเปอร์บอล', price: 40, group: 'ball', desc: 'จับง่ายขึ้น ×1.5', ball: 1.5 },
   { id: 'rare-candy', name: 'แรร์แคนดี้', price: 300, group: 'boost', desc: 'เลเวล +1 ทันที ใช้กับตัวไหนก็ได้ · ดรอปจากบอสและมินิเกมด้วย' },
+  { id: 'power-band', name: 'ผ้าคาดพลัง', price: 400, group: 'held', desc: 'สวมแล้วดาเมจ +15% ทั้งตีบอสและยิม' },
+  { id: 'heart-charm', name: 'สร้อยหัวใจ', price: 400, group: 'held', desc: 'สวมแล้วหัวใจตอนตีบอส +1 และ HP ในยิม +20%' },
+  { id: 'quick-claw', name: 'กรงเล็บไว', price: 400, group: 'held', desc: 'สวมแล้วยิงเร็วขึ้น 12% ตอนตีบอส' },
+  { id: 'amulet-coin', name: 'เหรียญนำโชค', price: 500, group: 'held', desc: 'สวมแล้วเหรียญที่ตัวนั้นหาได้ +20% (บอส ทำงาน ตีให้ทัน)' },
+  { id: 'lucky-egg', name: 'ไข่นำโชค', price: 500, group: 'held', desc: 'สวมแล้ว EXP ที่ตัวนั้นได้ +20%' },
   { id: 'fire-stone', name: 'หินไฟ', price: 120, group: 'evo', desc: 'ทำให้บางตัววิวัฒนาการ' },
   { id: 'water-stone', name: 'หินน้ำ', price: 120, group: 'evo', desc: 'ทำให้บางตัววิวัฒนาการ' },
   { id: 'thunder-stone', name: 'หินสายฟ้า', price: 120, group: 'evo', desc: 'ทำให้บางตัววิวัฒนาการ' },

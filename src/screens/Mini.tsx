@@ -724,12 +724,12 @@ export function Whack({ open, onClose }: Props) {
     if (!w.current.end) return // already paid
     w.current.end = 0
     const n = w.current.score
-    const r = A.miniResult('whack', M.whackReward(g.trainer, n, m.lv), n > 0)
+    const r = A.miniResult('whack', M.whackReward(g.trainer, n, m.lv, Date.now(), Math.random, m.held), n > 0, null, n)
     setReward(r)
     if (n >= C.bondFrom) chime([659, 784, 1046, 1319])
     setPhase('over')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [m.lv])
+  }, [m.lv, m.held])
 
   const start = () => {
     const why = refusal()

@@ -110,9 +110,9 @@ export function playerStats(m: Mon, bossId: number) {
   const resist = typeMult(theirs[0], mine) < 1
   const st = sp(m.sp).stats
   const atk = B.atkBase + Math.max(st.atk, st.spa) * B.atkPer
-  const rate = B.speBase + st.spe * B.spePer
+  const rate = (B.speBase + st.spe * B.spePer) * (m.held === 'quick-claw' ? T.HELD.claw : 1)
   const bulky = (st.hp + st.def + st.spd) / 3 >= B.bulkForHeart
-  const power = atk * (1 + (T.statLevel(m.str) - 1) * B.dmgPerStrLv) * (1 + m.lv * B.dmgPerLv)
+  const power = atk * (1 + (T.statLevel(m.str) - 1) * B.dmgPerStrLv) * (1 + m.lv * B.dmgPerLv) * (m.held === 'power-band' ? T.HELD.power : 1)
   return {
     type: mine[0],
     mult,
@@ -123,7 +123,7 @@ export function playerStats(m: Mon, bossId: number) {
     power,
     dmg: B.shotDmg * power * mult,
     fireEvery: B.fireEvery / rate,
-    hearts: Math.min(B.heartsMax, B.hearts + Math.floor((T.statLevel(m.sta) - 1) / B.staLvPerHeart) + (resist ? 1 : 0) + (bulky ? 1 : 0)),
+    hearts: Math.min(B.heartsMax, B.hearts + Math.floor((T.statLevel(m.sta) - 1) / B.staLvPerHeart) + (resist ? 1 : 0) + (bulky ? 1 : 0) + (m.held === 'heart-charm' ? T.HELD.hearts : 0)),
     charge: B.chargePerHit * (1 + (T.statLevel(m.mind) - 1) * B.chargePerMindLv),
     special: SPECIAL[mine[0]] ?? 'spread',
   }
@@ -136,7 +136,7 @@ export type BossReward = { win: boolean; exp: number; coins: number; capped: boo
  * What a fight pays. `o.rank` is the boss level that was fought (the highest one open if not given),
  * `o.lv` the partner's level: a high level brings more coins and better odds on the rare candy.
  */
-export function bossReward(t: Trainer, win: boolean, progress: number, bossSp: number, now = Date.now(), rnd = Math.random, o: { rank?: number; lv?: number } = {}): BossReward {
+export function bossReward(t: Trainer, win: boolean, progress: number, bossSp: number, now = Date.now(), rnd = Math.random, o: { rank?: number; lv?: number; held?: string } = {}): BossReward {
   const B = T.BOSS
   const rank = Math.max(0, Math.min(t.boss.rank, o.rank ?? t.boss.rank))
   const lv = o.lv ?? 0
@@ -146,7 +146,7 @@ export function bossReward(t: Trainer, win: boolean, progress: number, bossSp: n
   return {
     win,
     exp: B.winExp + rank * B.winExpPerRank,
-    coins: paid ? Math.round((B.winCoins + rank * B.winCoinsPerRank) * T.levelCoins(lv)) : 0,
+    coins: paid ? Math.round((B.winCoins + rank * B.winCoinsPerRank) * T.levelCoins(lv, o.held)) : 0,
     capped: !paid,
     str: B.str,
     bond: B.bond,

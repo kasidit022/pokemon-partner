@@ -13,6 +13,8 @@ import FitSheet from './Fit'
 import BagSheet from './Bag'
 import Runner from './Runner'
 import Boss from './Boss'
+import Gym from './Gym'
+import { badges, GYMS } from '../engine/battle'
 import { Fishing, Memory, Shadow, Whack } from './Mini'
 import { runnerLeft } from '../engine/runner'
 
@@ -306,6 +308,7 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
   const [result, setResult] = useState('')
   const [run, setRun] = useState(false)
   const [boss, setBoss] = useState(false)
+  const [gym, setGym] = useState(false)
   const [mini, setMini] = useState<'' | 'memory' | 'shadow' | 'fish' | 'whack'>('')
   const t = g.trainer
   const sp = E.sp(m.sp)
@@ -425,6 +428,17 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
             หลบ ยิง เก็บพลังงาน ปล่อยพลังตามธาตุ · บอสระดับ {t.boss.rank + 1} · ชนะแล้ว {t.boss.wins} ตัว
           </small>
         </button>
+        <button className="act wide" onClick={() => setGym(true)} disabled={!!m.act}>
+          <span className="dot" style={{ background: '#c0392b' }}>
+            <svg viewBox="0 0 24 24">
+              <path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z" fill="#fff" />
+            </svg>
+          </span>
+          ยิม
+          <small>
+            แบทเทิลเป่ายิ้งฉุบ 3 ต่อ 3 · เข็มกลัด {badges(t)}/{GYMS.length}
+          </small>
+        </button>
         <button className="act" onClick={() => setMini('memory')} disabled={!!m.act}>
           <span className="dot" style={{ background: '#e5484d' }}>
             <svg viewBox="0 0 24 24">
@@ -534,6 +548,7 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
       <FitSheet open={sheet === 'fit'} onClose={() => setSheet('')} />
       <Runner open={run} onClose={() => setRun(false)} />
       <Boss open={boss} onClose={() => setBoss(false)} />
+      <Gym open={gym} onClose={() => setGym(false)} />
       <Memory open={mini === 'memory'} onClose={() => setMini('')} />
       <Shadow open={mini === 'shadow'} onClose={() => setMini('')} />
       <Fishing open={mini === 'fish'} onClose={() => setMini('')} />

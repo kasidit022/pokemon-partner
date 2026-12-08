@@ -60,6 +60,8 @@ export type Mon = {
   buff: number
   /** Away since `start`, for `hours`: at the boxing camp, or at work when `kind` says so. */
   camp: { start: number; hours: number; kind?: 'work' } | null
+  /** The held item it wears, if any. */
+  held?: string
   log: LogLine[]
 }
 
@@ -90,6 +92,10 @@ export type Trainer = {
   share: boolean
   /** The black Pikachu has been given. */
   black?: boolean
+  /** Gyms: badges won (gyms are beaten in order), and the day a rematch last paid coins. */
+  gym?: { badges: number; d: string }
+  /** Counters and records for the statistics card. */
+  stats?: Record<string, number>
 }
 
 export type Game = { v: 1; trainer: Trainer; mons: Mon[]; saved: number }

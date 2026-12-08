@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
+import { badges, GYMS } from '../engine/battle'
 import { migrate, store, useGame } from '../store'
 import * as E from '../engine/engine'
 import type { Game } from '../engine/types'
@@ -20,6 +21,7 @@ export default function Me() {
   const [armed, setArmed] = useState(false)
   const [usage, setUsage] = useState('')
   const owned = new Set(g.mons.map((m) => m.sp)).size
+  const st = t.stats ?? {}
 
   useEffect(() => {
     navigator.storage?.estimate?.().then((e) => e.usage && setUsage((e.usage / 1048576).toFixed(1) + ' MB'))
@@ -80,6 +82,35 @@ export default function Me() {
           <span>เริ่มเล่นเมื่อ</span>
           <b>{new Date(t.created).toLocaleDateString('th-TH')}</b>
         </div>
+      </section>
+
+      <h2 className="title">สถิติ</h2>
+      <section className="card">
+        <div className="kv">
+          {(
+            [
+              ['เลเวลสูงสุด', `Lv.${Math.max(...g.mons.map((m) => m.lv))}`],
+              ['เข็มกลัดยิม', `${badges(t)} / ${GYMS.length}`],
+              ['ยิม ชนะ · แพ้', `${st.gymWins ?? 0} · ${st.gymLosses ?? 0}`],
+              ['บอสที่ชนะ', `${t.boss.wins} ตัว`],
+              ['บอสระดับสูงสุดที่เปิด', `${t.boss.rank + 1}`],
+              ['เจอ Arceus · รอดนานสุด', `${st.arceus ?? 0} ครั้ง · ${t.boss.arc ?? 0} วิ`],
+              ['วิ่งเก็บเหรียญ ไกลสุด', `${Math.floor(t.runner.best)} ม.`],
+              ['ทายเงา ดีสุด', `${t.mini.best} / ${T.SHADOW.rounds}`],
+              ['ตีให้ทัน ดีสุด', `${st.whackBest ?? 0} ตัว`],
+              ['จับคู่การ์ด เปิดครบ', `${st.memoryClear ?? 0} ครั้ง`],
+              ['ตกปลา ตกได้', `${st.fishLanded ?? 0} ครั้ง`],
+              ['แรร์แคนดี้ที่ใช้', `${st.candy ?? 0} เม็ด`],
+              ['Pikachu สีดำ', t.black ? 'ได้แล้ว' : 'ยังไม่ได้'],
+            ] as [string, string][]
+          ).map(([k, v]) => (
+            <Fragment key={k}>
+              <span>{k}</span>
+              <b>{v}</b>
+            </Fragment>
+          ))}
+        </div>
+        <p className="hint">ตัวเลขที่เพิ่งเริ่มนับ (ยิม Arceus ตีให้ทัน จับคู่การ์ด ตกปลา แคนดี้) นับตั้งแต่อัปเดตนี้เป็นต้นไป</p>
       </section>
 
       <h2 className="title">ตั้งค่า</h2>

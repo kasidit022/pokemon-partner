@@ -210,7 +210,45 @@ export const BOSS = {
 // What a high level is good for besides damage in the boss fight: more coins (work, boss wins, the tap game)
 // and better odds on drops (items at work, the boss's rare candy), per level of the partner that earns them.
 export const LEVEL = { coins: 0.01, drop: 0.004 }
-export const levelCoins = (lv: number) => 1 + lv * LEVEL.coins
+// Held items: one per partner, put on from its card in the party screen.
+// power: damage (boss and battles); heart: +1 heart at the boss, HP in battles; claw: rate of fire at the boss;
+// coin: coins that partner brings in; egg: the EXP it gains itself.
+export const HELD = { power: 1.15, heartHp: 1.2, hearts: 1, claw: 1.12, coin: 1.2, egg: 1.2 }
+export const levelCoins = (lv: number, held?: string) => (1 + lv * LEVEL.coins) * (held === 'amulet-coin' ? HELD.coin : 1)
+
+// Gym battles (rock-paper-scissors). A round's damage is base × the attacker's power × type ÷ the defender's bulk.
+export const GYM = {
+  energy: 10,
+  hunger: 5,
+  mood: 8,
+  team: 3,
+  base: 28,
+  hp: 50,
+  hpPerStat: 0.6,
+  hpPerLv: 2.5,
+  powPerLv: 0.04,
+  perStrLv: 0.03,
+  perStaLv: 0.02,
+  special: 2.2,
+  clash: 0.6,
+  counter: 0.5,
+  guardedSpecial: 0.5,
+  charge: 60,
+  chargeHit: 0.4,
+  chargeDraw: 35,
+  // the first gym's first fighter is level lv; every gym after it is lvPerGym higher
+  lv: 10,
+  lvPerGym: 6,
+  exp: 60,
+  expPerGym: 30,
+  loseExp: 0.3,
+  coins: 100,
+  coinsPerGym: 50,
+  // a gym already beaten pays this share of its coins, once a day
+  rematch: 0.25,
+  str: 5,
+  bond: 5,
+}
 
 // Boxing camp: a partner that is not the active one trains there on its own while real time passes, app closed or not.
 export const CAMP = {
