@@ -3,7 +3,7 @@ import { store } from '../store'
 import * as E from '../engine/engine'
 import { Sprite, Thumb } from '../components/common'
 
-const STARTERS = [1, 4, 7, 152, 155, 158, 25, 133]
+const STARTERS = [1, 4, 7, 152, 155, 158, 252, 255, 258, 25, 133]
 
 export default function Onboarding() {
   const [name, setName] = useState('')

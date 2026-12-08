@@ -1,4 +1,4 @@
-"""Build src/data/pokedex.json for species #1-#251 from PokeAPI's CSV data.
+"""Build src/data/pokedex.json for species #1-#386 from PokeAPI's CSV data.
 
 Usage:
   git clone --depth 1 --filter=blob:none --sparse https://github.com/PokeAPI/pokeapi
@@ -8,7 +8,7 @@ Usage:
 import csv, json, os, sys
 
 CSV = sys.argv[1] if len(sys.argv) > 1 else "pokeapi/data/v2/csv"
-MAX = 251
+MAX = 386
 OUT = os.path.join(os.path.dirname(__file__), "..", "src", "data", "pokedex.json")
 
 
@@ -70,6 +70,10 @@ def rule(r):
         out["kind"] = "friend"
         if r["time_of_day"]:
             out["time"] = r["time_of_day"]
+    elif t == "4":
+        # Shedinja appears beside Ninjask
+        out["kind"] = "level"
+        out["level"] = 20
     elif r["minimum_level"]:
         out["kind"] = "level"
         out["level"] = int(r["minimum_level"])

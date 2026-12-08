@@ -1,6 +1,6 @@
 # คู่หูโปเกมอน (Pokémon Partner)
 
-เว็บแอป (PWA) เลี้ยงโปเกมอน Gen 1–2 แบบทามาก็อตจิ ทำไว้เล่นเอง
+เว็บแอป (PWA) เลี้ยงโปเกมอน Gen 1–3 แบบทามาก็อตจิ ทำไว้เล่นเอง
 
 ## เอาขึ้นเว็บครั้งแรก (Windows)
 1. เปิด PowerShell ในโฟลเดอร์นี้
@@ -18,7 +18,7 @@
 ## โครงสร้าง
 - `src/engine/` กติกาเกม (ลดค่าตามเวลา, EXP, ความสนิท, วิวัฒนาการ, เจอโปเกมอนป่า) + เทสต์
 - `src/screens/` หน้าจอ: Home, Party, Dex, Shop, Me, Overlays (วิวัฒนาการ/จับ/ฟักไข่)
-- `src/data/pokedex.json` ข้อมูล 251 ตัว สร้างจาก PokeAPI ด้วย `scripts/build_dex.py`
+- `src/data/pokedex.json` ข้อมูล 386 ตัว สร้างจาก PokeAPI ด้วย `scripts/build_dex.py`
 - `docs/` ไฟล์ที่ build แล้ว (GitHub Pages เสิร์ฟจากโฟลเดอร์นี้)
 
 ข้อมูลเกมเก็บในเครื่อง (IndexedDB) · ภาพโปเกมอนโหลดจาก PokeAPI แล้วเก็บแคชในเครื่อง

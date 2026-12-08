@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gainParty, newGame, newMon, sp } from './engine'
+import { DEX, gainParty, newGame, newMon, sp } from './engine'
 import { BOSS, CAMP, RATE } from './tuning'
 import { campError, campFee, campGains, collectCamp, sendToCamp } from './camp'
 import { applyBoss, bossReward, bossStats, pickBoss, playerStats, rootOf, typeMult } from './boss'
@@ -24,7 +24,7 @@ describe('boss fights', () => {
     for (let k = 0; k < 97; k++) {
       const s = sp(pickBoss(0, rnd))
       expect(s.legend).toBe(false)
-      expect(s.evos.some((e) => e.to <= 251)).toBe(false)
+      expect(s.evos.some((e) => e.to <= DEX.length)).toBe(false)
     }
   })
 

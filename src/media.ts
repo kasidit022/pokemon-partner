@@ -1,16 +1,18 @@
 import { store } from './store'
+import dex from './data/pokedex.json'
 
 const B = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon'
 export const animUrl = (id: number, shiny = false) => `${B}/versions/generation-v/black-white/animated/${shiny ? 'shiny/' : ''}${id}.gif`
 export const stillUrl = (id: number, shiny = false) => `${B}/${shiny ? 'shiny/' : ''}${id}.png`
 export const backUrl = (id: number, shiny = false) => `${B}/versions/generation-v/black-white/animated/back/${shiny ? 'shiny/' : ''}${id}.gif`
 export const backStillUrl = (id: number, shiny = false) => `${B}/back/${shiny ? 'shiny/' : ''}${id}.png`
-export const thumbUrl = (id: number) => `${B}/versions/generation-ii/crystal/transparent/${id}.png`
+// small sprites: Crystal for the first 251, Emerald for the rest
+export const thumbUrl = (id: number) => (id <= 251 ? `${B}/versions/generation-ii/crystal/transparent/${id}.png` : `${B}/versions/generation-iii/emerald/${id}.png`)
 
 /** Fetch every sprite the app uses into the cache the service worker reads from. */
 export async function downloadAll(onProgress: (done: number, total: number, failed: number) => void) {
   const urls: string[] = []
-  for (let i = 1; i <= 251; i++) urls.push(animUrl(i), stillUrl(i), thumbUrl(i))
+  for (let i = 1; i <= dex.length; i++) urls.push(animUrl(i), stillUrl(i), thumbUrl(i))
   const g = store.get()
   for (const m of g?.mons ?? []) if (m.shiny) urls.push(animUrl(m.sp, true), stillUrl(m.sp, true))
   const cache = await caches.open('sprites')

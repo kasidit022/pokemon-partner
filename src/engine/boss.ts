@@ -1,7 +1,7 @@
 // Boss-fight minigame: type match-ups, who the boss is, how strong both sides are, and what a fight pays. Pure rules, no React.
 import type { Mon, Trainer } from './types'
 import * as T from './tuning'
-import { DEX, pick, sp, today } from './engine'
+import { DEX, DEX_MAX, pick, sp, today } from './engine'
 
 /* ---------- types ---------- */
 // attacker -> [strong against, weak against, no effect on]
@@ -67,7 +67,7 @@ export const PATTERN: Record<string, Pattern> = {
 }
 
 /* ---------- the two sides ---------- */
-const IN_DEX = (id: number) => id <= 251
+const IN_DEX = (id: number) => id <= DEX_MAX
 /** Bosses are fully grown; legendaries only turn up from rank 8. */
 export function pickBoss(rank: number, rnd = Math.random) {
   const pool = DEX.filter((s) => !s.baby && !s.evos.some((e) => IN_DEX(e.to)) && (!s.legend || rank >= 8))

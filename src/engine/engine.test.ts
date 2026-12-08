@@ -7,8 +7,8 @@ const NOON = new Date(2026, 0, 10, 12).getTime()
 const MIDNIGHT = new Date(2026, 0, 10, 0, 30).getTime()
 
 describe('dex', () => {
-  it('has 251 species with names and types', () => {
-    expect(DEX).toHaveLength(251)
+  it('has 386 species with names and types', () => {
+    expect(DEX).toHaveLength(386)
     expect(DEX[24].en).toBe('Pikachu')
     expect(DEX.every((s) => s.types.length > 0)).toBe(true)
   })

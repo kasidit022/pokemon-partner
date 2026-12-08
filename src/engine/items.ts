@@ -18,6 +18,8 @@ export const ITEMS: Item[] = [
   { id: 'metal-coat', name: 'เมทัลโค้ต', price: 150, group: 'evo', desc: 'ใช้คู่ลิงก์เคเบิล (Onix, Scyther)' },
   { id: 'kings-rock', name: 'คิงส์ร็อก', price: 150, group: 'evo', desc: 'ใช้คู่ลิงก์เคเบิล (Poliwhirl, Slowpoke)' },
   { id: 'dragon-scale', name: 'เกล็ดมังกร', price: 150, group: 'evo', desc: 'ใช้คู่ลิงก์เคเบิล (Seadra)' },
+  { id: 'deep-sea-tooth', name: 'เขี้ยวทะเลลึก', price: 150, group: 'evo', desc: 'ใช้คู่ลิงก์เคเบิล (Clamperl เป็น Huntail)' },
+  { id: 'deep-sea-scale', name: 'เกล็ดทะเลลึก', price: 150, group: 'evo', desc: 'ใช้คู่ลิงก์เคเบิล (Clamperl เป็น Gorebyss)' },
   { id: 'up-grade', name: 'อัปเกรด', price: 150, group: 'evo', desc: 'ใช้คู่ลิงก์เคเบิล (Porygon)' },
 ]
 

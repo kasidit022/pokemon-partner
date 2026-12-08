@@ -8,10 +8,10 @@ const STAT_TH: Record<string, string> = { hp: 'HP', atk: 'โจมตี', def:
 
 function chainOf(id: number) {
   let root = E.sp(id)
-  while (root.from && root.from <= 251) root = E.sp(root.from)
+  while (root.from && root.from <= E.DEX_MAX) root = E.sp(root.from)
   const stages: Species[][] = [[root]]
   for (;;) {
-    const next = stages[stages.length - 1].flatMap((s) => s.evos.filter((e) => e.to <= 251).map((e) => E.sp(e.to)))
+    const next = stages[stages.length - 1].flatMap((s) => s.evos.filter((e) => e.to <= E.DEX_MAX).map((e) => E.sp(e.to)))
     if (!next.length) break
     stages.push(next)
   }
@@ -36,7 +36,7 @@ export default function Dex() {
   return (
     <div className="page">
       <h2 className="title">
-        โปเกเด็กซ์ <span className="sub">มีแล้ว {owned.size} · เคยเห็น {new Set([...seen, ...owned]).size} / 251</span>
+        โปเกเด็กซ์ <span className="sub">มีแล้ว {owned.size} · เคยเห็น {new Set([...seen, ...owned]).size} / {E.DEX_MAX}</span>
       </h2>
       <div className="filters">
         <input type="search" placeholder="ค้นหาชื่อหรือเลข" value={q} onChange={(e) => setQ(e.target.value)} />

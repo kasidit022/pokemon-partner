@@ -107,7 +107,7 @@ export default function Me() {
           <span>โปเกมอนที่เลี้ยง</span>
           <b>{g.mons.length} ตัว</b>
           <span>โปเกเด็กซ์</span>
-          <b>{owned} / 251</b>
+          <b>{owned} / {E.DEX_MAX}</b>
           <span>เริ่มเล่นเมื่อ</span>
           <b>{new Date(t.created).toLocaleDateString('th-TH')}</b>
         </div>

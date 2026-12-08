@@ -5,6 +5,8 @@ import { itemName } from './items'
 
 export const DEX = dexData as Species[]
 export const sp = (id: number) => DEX[id - 1]
+/** The highest species number in the game; evolutions beyond it do not exist here. */
+export const DEX_MAX = DEX.length
 
 export const clamp = (v: number, a = 0, b = 100) => Math.max(a, Math.min(b, v))
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -21,7 +23,7 @@ export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().to
 export function depth(id: number) {
   let d = 0
   let s = sp(id)
-  while (s.from && s.from <= 251) {
+  while (s.from && s.from <= DEX_MAX) {
     d++
     s = sp(s.from)
   }
@@ -192,7 +194,7 @@ function physOk(m: Mon, phys: number) {
 }
 
 export function evoMet(m: Mon, e: Evo, inv: Record<string, number>, now = Date.now()) {
-  if (e.to > 251) return false
+  if (e.to > DEX_MAX) return false
   switch (e.kind) {
     case 'level':
       return m.lv >= (e.level ?? 100) && (e.phys === undefined || physOk(m, e.phys))
@@ -241,7 +243,7 @@ export function evolve(g: Game, m: Mon, e: Evo, now = Date.now()) {
 
 /** Does this evolution consume the given item (a stone, the link cable, or a held item)? */
 export const evoUsesItem = (e: Evo, id: string) =>
-  e.to <= 251 && ((e.kind === 'item' && e.item === id) || (e.kind === 'trade' && (id === 'link-cable' || e.held === id)))
+  e.to <= DEX_MAX && ((e.kind === 'item' && e.item === id) || (e.kind === 'trade' && (id === 'link-cable' || e.held === id)))
 
 /** Species that can evolve with the given item. */
 export const itemSpecies = (id: string) => DEX.filter((s) => s.evos.some((e) => evoUsesItem(e, id)))
@@ -268,7 +270,7 @@ export function seen(t: Trainer, id: number) {
 }
 
 /* ---------- wild & eggs ---------- */
-const NIGHT = new Set([41, 42, 92, 93, 94, 163, 164, 169, 197, 198, 200, 215, 228, 229])
+const NIGHT = new Set([41, 42, 92, 93, 94, 163, 164, 169, 197, 198, 200, 215, 228, 229, 261, 302, 353, 355])
 const DAYTIME = new Set([10, 11, 12, 13, 16, 17, 21, 165, 166, 187, 188, 191, 192, 193])
 
 export function wildWeights(now = Date.now()) {
