@@ -3,10 +3,12 @@ import * as E from './engine/engine'
 import * as T from './engine/tuning'
 import * as W from './engine/workout'
 import * as R from './engine/runner'
+import * as P from './engine/play'
+import * as B from './engine/boss'
 import { item } from './engine/items'
-import { line, TYPE_FX } from './engine/lines'
+import { line, TYPE_FX, WISH } from './engine/lines'
 import { beep, chime } from './media'
-import type { Mon } from './engine/types'
+import type { Game, Mon, WishKind } from './engine/types'
 
 const active = () => {
   const g = store.get()
@@ -14,7 +16,10 @@ const active = () => {
 }
 const typeFx = (m: Mon) => TYPE_FX[E.sp(m.sp).types[0]] ?? TYPE_FX.normal
 
-function celebrateLevels(m: Mon, ups: number) {
+function celebrateLevels(m: Mon, r: { ups: number; others: Mon[] }) {
+  const ups = r.ups
+  if (r.others.length)
+    setTimeout(() => ui.say(`แชร์ EXP: ${r.others.map((o) => `${E.displayName(o)} Lv.${o.lv}`).join(' · ')}`), ups > 0 ? 3600 : 1500)
   if (ups <= 0) return
   E.log(m, `เลเวลอัปเป็น ${m.lv}`)
   setTimeout(() => {
@@ -23,6 +28,143 @@ function celebrateLevels(m: Mon, ups: number) {
     ui.fx('★', '#ffc93c', 6)
     chime([660, 880, 1046])
   }, 900)
+}
+
+/** Grants the partner's wish if this action is what it asked for. Returns the bonus to add to the action's gain. */
+function wishBonus(g: Game, m: Mon, k: WishKind) {
+  if (!P.fulfillWish(m, k)) return { exp: 0, bond: 0 }
+  const B = T.PLAY.wish
+  m.mood = E.clamp(m.mood + B.mood)
+  g.trainer.coins += B.coins
+  setTimeout(() => {
+    ui.say(`${line('wishDone', m.bond)} (สนิท +${B.bond} · เหรียญ +${B.coins})`)
+    ui.fx('★', '#ffc93c', 5)
+    chime([784, 988, 1319])
+  }, 700)
+  return { exp: B.exp, bond: B.bond }
+}
+
+/** Now and then the partner asks for something. */
+export function maybeWish() {
+  const m = active()
+  if (!m || m.sleeping || m.act || (!m.wish && Date.now() < m.wishNext)) return
+  store.update((g) => {
+    const a = E.activeMon(g)
+    if (P.rollWish(a)) {
+      ui.say(WISH[a.wish!.k][1])
+      ui.anim('hop', 1100)
+      beep(988, 0.08, 'sine', 0.04)
+    }
+  })
+}
+
+/** True (after saying why) when the partner cannot play right now. */
+function cannotPlay(m: Mon) {
+  if (m.sleeping) {
+    ui.say('zzz...')
+    ui.fx('z', '#9fb7ff', 2)
+    return true
+  }
+  if (m.act?.type === 'med') {
+    ui.say('ชู่ว์... กำลังทำสมาธิอยู่')
+    return true
+  }
+  return false
+}
+
+/** Rubbing back and forth over the partner. */
+export function stroke() {
+  store.update((g) => {
+    const m = E.activeMon(g)
+    E.tickMon(m)
+    if (cannotPlay(m)) return
+    const S = T.PLAY.stroke
+    const p = P.playDay(m)
+    p.strokes++
+    const paid = p.strokes <= S.perDay
+    const w = wishBonus(g, m, 'stroke')
+    m.mood = E.clamp(m.mood + S.mood)
+    const ups = E.gainParty(g, m, { exp: (paid ? S.exp : 0) + w.exp, bond: (paid ? S.bond : 0) + w.bond })
+    if (!m.act) ui.anim('purr', 700)
+    if (p.strokes % 3 === 1) ui.say(line('stroke', m.bond))
+    ui.fx('♥', '#ff8fa8', 1)
+    beep(660 + (p.strokes % 4) * 60, 0.05, 'sine', 0.035)
+    celebrateLevels(m, ups)
+  })
+}
+
+/** Pressing and holding the partner. */
+export function hug() {
+  store.update((g) => {
+    const m = E.activeMon(g)
+    E.tickMon(m)
+    if (cannotPlay(m)) return
+    const H = T.PLAY.hug
+    const p = P.playDay(m)
+    p.hugs++
+    const paid = p.hugs <= H.perDay
+    const w = wishBonus(g, m, 'hug')
+    m.mood = E.clamp(m.mood + H.mood)
+    const ups = E.gainParty(g, m, { exp: (paid ? H.exp : 0) + w.exp, bond: (paid ? H.bond : 0) + w.bond })
+    if (!m.act) ui.anim('hug', 1400)
+    ui.say(line('hug', m.bond))
+    ui.fx('♥', '#ff5a7a', 6)
+    chime([523, 659, 784], 110, 'sine')
+    celebrateLevels(m, ups)
+  })
+}
+
+/** Tapping the partner many times in a row. */
+export function tickle() {
+  store.update((g) => {
+    const m = E.activeMon(g)
+    E.tickMon(m)
+    if (cannotPlay(m)) return
+    m.mood = E.clamp(m.mood + T.PLAY.tickle.mood)
+    if (!m.act) ui.anim('giggle', 900)
+    ui.say(line('tickle', m.bond))
+    ui.fx('♪', '#ffb81c', 4)
+    chime([880, 1046, 880, 1175], 60, 'square')
+  })
+}
+
+/** Can the partner chase a ball now? Says why not. */
+export function playBall() {
+  const m = active()
+  if (!m || cannotPlay(m)) return false
+  if (m.act) {
+    refuse(m, 'busy')
+    return false
+  }
+  if (m.energy < T.PLAY.ball.minEnergy) {
+    refuse(m, 'tired')
+    return false
+  }
+  ui.say(line('ballGo', m.bond))
+  beep(440, 0.12, 'triangle', 0.05)
+  return true
+}
+
+/** The partner got to the ball. */
+export function ballDone() {
+  store.update((g) => {
+    const m = E.activeMon(g)
+    E.tickMon(m)
+    const B = T.PLAY.ball
+    const p = P.playDay(m)
+    p.balls++
+    const paid = p.balls <= B.perDay
+    const w = wishBonus(g, m, 'ball')
+    m.energy = E.clamp(m.energy - B.energy)
+    m.hunger = E.clamp(m.hunger - B.hunger)
+    m.mood = E.clamp(m.mood + B.mood)
+    const ups = E.gainParty(g, m, { exp: (paid ? B.exp : 0) + w.exp, bond: (paid ? B.bond : 0) + w.bond })
+    ui.anim('hop', 1100)
+    ui.say(line('ballDone', m.bond))
+    ui.fx(...typeFx(m), 3)
+    chime([659, 880], 80)
+    celebrateLevels(m, ups)
+  })
 }
 
 export function refuse(m: Mon, why: E.Refusal) {
@@ -47,12 +189,13 @@ export function pet() {
     const d = E.today()
     if (m.pets.d !== d) m.pets = { d, n: 0 }
     m.pets.n++
-    if (m.pets.n > T.PET.maxPerDay) {
+    const w = wishBonus(g, m, 'pet')
+    if (m.pets.n > T.PET.maxPerDay && !w.bond) {
       ui.say(line('petmax', m.bond))
       return
     }
     m.mood = E.clamp(m.mood + T.PET.mood)
-    const ups = E.gain(m, { exp: T.PET.exp, bond: m.pets.n <= T.PET.bondPerDay ? T.PET.bond : 0 })
+    const ups = E.gainParty(g, m, { exp: T.PET.exp + w.exp, bond: (m.pets.n <= T.PET.bondPerDay ? T.PET.bond : 0) + w.bond })
     if (!m.act) ui.anim('hop', 1100)
     ui.say(line('pet', m.bond))
     ui.fx('♥', '#ff5a7a', 3)
@@ -80,7 +223,8 @@ export function feed(id: string) {
     m.hunger = E.clamp(m.hunger + it.food!.h)
     m.mood = E.clamp(m.mood + it.food!.m)
     if (it.food!.buff) m.buff = Date.now() + 36e5
-    const ups = E.gain(m, { exp: T.FEED.exp, bond: T.FEED.bond })
+    const w = wishBonus(g, m, 'feed')
+    const ups = E.gainParty(g, m, { exp: T.FEED.exp + w.exp, bond: T.FEED.bond + w.bond })
     ui.anim('eat', 1300)
     ui.say(line('eat', m.bond))
     ui.fx('♪', '#ff9f40', 2)
@@ -166,7 +310,7 @@ export function finishActivity(): string | null {
       m.energy = E.clamp(m.energy + min * M.energy)
       E.trained(g.trainer)
       g.trainer.coins += min * M.coins
-      const ups = E.gain(m, { exp: min * M.exp, bond: min * M.bond + (full ? M.finishBond : 0), mind: min * M.mind })
+      const ups = E.gainParty(g, m, { exp: min * M.exp, bond: min * M.bond + (full ? M.finishBond : 0), mind: min * M.mind })
       E.log(m, `นั่งสมาธิ ${min} นาที${full ? '' : ' (หยุดก่อน)'}`)
       summary = `จิตใจ +${min * M.mind} · EXP +${min * M.exp} · สนิท +${min * M.bond + (full ? M.finishBond : 0)} · เหรียญ +${min * M.coins}`
       ui.say(line('medDone', m.bond))
@@ -187,7 +331,7 @@ export function finishActivity(): string | null {
       m.mood = E.clamp(m.mood + min * W.mood)
       E.trained(g.trainer)
       g.trainer.coins += min * W.coins
-      const ups = E.gain(m, { exp: min * W.exp, bond: min * W.bond, sta: min * W.sta, str: min * W.str })
+      const ups = E.gainParty(g, m, { exp: min * W.exp, bond: min * W.bond, sta: min * W.sta, str: min * W.str })
       E.log(m, `${run ? 'วิ่ง' : 'เดิน'} ${min} นาที`)
       const wild = E.rollEncounters(min)
       for (const w of wild) E.seen(g.trainer, w)
@@ -220,7 +364,7 @@ export function claimWorkout(w: W.Workout, hash: string): { reward: W.Reward } |
     W.applyClaim(g, w, hash, reward)
     E.trained(g.trainer)
     m.mood = E.clamp(m.mood + 10)
-    const ups = E.gain(m, { exp: reward.exp, bond: reward.bond, sta: reward.sta, str: reward.str })
+    const ups = E.gainParty(g, m, { exp: reward.exp, bond: reward.bond, sta: reward.sta, str: reward.str })
     E.log(m, `ออกกำลังกายจริง ${w.min} นาที · ${w.kcal} kcal (${T.FIT.tiers[reward.tier].name})`)
     ui.say(line('walkDone', m.bond))
     if (!m.sleeping && !m.act) ui.anim('hop', 1100)
@@ -243,12 +387,42 @@ export function runnerResult(collected: number, meters: number): R.RunReward | n
     m.energy = E.clamp(m.energy - T.RUNNER.energy)
     m.hunger = E.clamp(m.hunger - T.RUNNER.hunger)
     m.mood = E.clamp(m.mood + T.RUNNER.mood)
-    const ups = E.gain(m, { exp: r.exp, bond: r.bond, sta: r.sta })
+    const w = meters >= T.RUNNER.minMeters ? wishBonus(g, m, 'game') : { exp: 0, bond: 0 }
+    const ups = E.gainParty(g, m, { exp: r.exp + w.exp, bond: r.bond + w.bond, sta: r.sta })
     E.log(m, `มินิเกมวิ่ง ${Math.floor(meters)} ม. · เก็บ ${collected} เหรียญ`)
     celebrateLevels(m, ups)
     out = r
   })
   return out
+}
+
+/** Pays out a finished boss fight. `progress` is the share of the boss's HP taken off. */
+export function bossResult(win: boolean, progress: number, bossSp: number): B.BossReward | null {
+  let out: B.BossReward | null = null
+  store.update((g) => {
+    const m = E.activeMon(g)
+    E.tickMon(m)
+    const r = B.bossReward(g.trainer, win, progress, bossSp)
+    B.applyBoss(g.trainer, r, win)
+    const cost = win ? 1 : T.BOSS.loseCost
+    m.energy = E.clamp(m.energy - T.BOSS.energy * cost)
+    m.hunger = E.clamp(m.hunger - T.BOSS.hunger * cost)
+    m.mood = E.clamp(m.mood + (win ? T.BOSS.mood : 2))
+    E.seen(g.trainer, bossSp)
+    const ups = E.gainParty(g, m, { exp: r.exp, bond: r.bond, str: r.str })
+    E.log(m, `${win ? 'ชนะ' : 'แพ้'}บอส ${E.sp(bossSp).en}`)
+    celebrateLevels(m, ups)
+    out = r
+  })
+  return out
+}
+
+/** The beaten boss's kind turns up to be caught. */
+export function bossEncounter(spId: number) {
+  store.update((g) => {
+    E.seen(g.trainer, spId)
+    g.trainer.wild.push(spId)
+  })
 }
 
 export function punchResult(hits: number) {
@@ -266,7 +440,7 @@ export function punchResult(hits: number) {
     const exp = Math.round(hits * P.expPerHit) + P.expBase
     const coins = Math.floor(hits / P.hitsPerCoin)
     g.trainer.coins += coins
-    const ups = E.gain(m, { exp, bond: P.bond, str })
+    const ups = E.gainParty(g, m, { exp, bond: P.bond, str })
     E.log(m, `ชกกระสอบ ${hits} หมัด`)
     text = `พลังหมัด +${str} · EXP +${exp} · เหรียญ +${coins}`
     ui.say(line('punchDone', m.bond))

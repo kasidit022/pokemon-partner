@@ -45,12 +45,16 @@ export function newMon(spId: number, opts: Partial<Mon> = {}, now = Date.now()):
     sta: 0,
     mind: 0,
     pets: { d: '', n: 0 },
+    play: { d: '', strokes: 0, hugs: 0, balls: 0, wishes: 0 },
+    wish: null,
+    wishNext: 0,
     last: now,
     caught: now,
     fav: false,
     loc: 'party',
     act: null,
     buff: 0,
+    camp: null,
     log: [],
     ...opts,
   }
@@ -75,6 +79,8 @@ export function newGame(name: string, starter: number, now = Date.now()): Game {
     wild: [],
     fit: { d: '', n: 0, keys: [] },
     runner: { d: '', coins: 0, best: 0 },
+    boss: { d: '', n: 0, wins: 0, rank: 0 },
+    share: true,
   }
   return { v: 1, trainer, mons: [m], saved: now }
 }
@@ -133,6 +139,24 @@ export function gain(m: Mon, g: Gain) {
   return ups
 }
 
+/**
+ * Applies a gain to `m`. With EXP share on, every other party member gets the same EXP in full
+ * (EXP only: bond and training stats stay with the one who did the work).
+ * Returns how many levels `m` gained, and the party members that levelled up.
+ */
+export function gainParty(g: Game, m: Mon, x: Gain, now = Date.now()) {
+  x = { ...x, exp: (x.exp ?? 0) * T.RATE.exp, bond: (x.bond ?? 0) * T.RATE.bond }
+  const ups = gain(m, x)
+  const others: Mon[] = []
+  if (g.trainer.share && x.exp)
+    for (const o of g.mons)
+      if (o !== m && o.loc === 'party' && gain(o, { exp: x.exp }) > 0) {
+        log(o, `เลเวลอัปเป็น ${o.lv} (แชร์ EXP)`, now)
+        others.push(o)
+      }
+  return { ups, others }
+}
+
 export function log(m: Mon, x: string, now = Date.now()) {
   m.log.unshift({ t: now, x })
   if (m.log.length > 200) m.log.length = 200
@@ -151,7 +175,7 @@ export const currentStreak = (t: Trainer, now = Date.now()) =>
 export type Refusal = 'sleep' | 'busy' | 'tired' | 'hungry' | null
 export function canTrain(m: Mon): Refusal {
   if (m.sleeping) return 'sleep'
-  if (m.act) return 'busy'
+  if (m.act || m.camp) return 'busy'
   if (m.energy < T.TRAIN_MIN.energy) return 'tired'
   if (m.hunger < T.TRAIN_MIN.hunger) return 'hungry'
   return null

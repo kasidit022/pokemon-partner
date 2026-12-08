@@ -41,11 +41,17 @@ export function migrate(g: Game): Game {
   t.sound ??= true
   t.fit ??= { d: '', n: 0, keys: [] }
   t.runner ??= { d: '', coins: 0, best: 0 }
+  t.boss ??= { d: '', n: 0, wins: 0, rank: 0 }
+  t.share ??= true
   for (const m of g.mons) {
     m.log ??= []
     m.act ??= null
     m.buff ??= 0
     m.nick ??= ''
+    m.camp ??= null
+    m.play ??= { d: '', strokes: 0, hugs: 0, balls: 0, wishes: 0 }
+    m.wish ??= null
+    m.wishNext ??= 0
     gain(m, {}) // the level curve got gentler: cash in EXP a save already holds
   }
   return g

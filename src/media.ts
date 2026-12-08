@@ -3,6 +3,8 @@ import { store } from './store'
 const B = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon'
 export const animUrl = (id: number, shiny = false) => `${B}/versions/generation-v/black-white/animated/${shiny ? 'shiny/' : ''}${id}.gif`
 export const stillUrl = (id: number, shiny = false) => `${B}/${shiny ? 'shiny/' : ''}${id}.png`
+export const backUrl = (id: number, shiny = false) => `${B}/versions/generation-v/black-white/animated/back/${shiny ? 'shiny/' : ''}${id}.gif`
+export const backStillUrl = (id: number, shiny = false) => `${B}/back/${shiny ? 'shiny/' : ''}${id}.png`
 export const thumbUrl = (id: number) => `${B}/versions/generation-ii/crystal/transparent/${id}.png`
 
 /** Fetch every sprite the app uses into the cache the service worker reads from. */

@@ -3,7 +3,7 @@ import type { Trainer } from './types'
 import * as T from './tuning'
 import { today } from './engine'
 
-export type RunReward = { coins: number; capped: boolean; exp: number; sta: number; bond: number; best: boolean }
+export type RunReward = { collected: number; coins: number; capped: boolean; exp: number; sta: number; bond: number; best: boolean }
 
 /** Coins the minigame can still pay out today. */
 export function runnerLeft(t: Trainer, now = Date.now()) {
@@ -12,9 +12,11 @@ export function runnerLeft(t: Trainer, now = Date.now()) {
 
 export function runnerReward(t: Trainer, collected: number, meters: number, now = Date.now()): RunReward {
   const R = T.RUNNER
-  const want = Math.max(0, Math.floor(collected)) * R.coinValue
+  collected = Math.max(0, Math.floor(collected))
+  const want = Math.floor(collected / R.collectPerCoin) * R.coinValue
   const coins = Math.min(want, runnerLeft(t, now))
   return {
+    collected,
     coins,
     capped: coins < want,
     exp: Math.min(R.expMax, Math.round(meters * R.expPerMeter)),

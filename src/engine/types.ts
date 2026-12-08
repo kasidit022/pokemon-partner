@@ -29,6 +29,8 @@ export type Activity = { type: 'med' | 'walk' | 'run'; start: number; dur?: numb
 
 export type LogLine = { t: number; x: string }
 
+export type WishKind = 'pet' | 'stroke' | 'hug' | 'feed' | 'ball' | 'game'
+
 export type Mon = {
   id: string
   sp: number
@@ -45,12 +47,19 @@ export type Mon = {
   sta: number
   mind: number
   pets: { d: string; n: number }
+  /** Play on the home scene, counted for day `d`. */
+  play: { d: string; strokes: number; hugs: number; balls: number; wishes: number }
+  /** What the partner is asking for, until `until`; `wishNext` is the earliest time of the next one. */
+  wish: { k: WishKind; until: number } | null
+  wishNext: number
   last: number
   caught: number
   fav: boolean
   loc: 'party' | 'pc'
   act: Activity | null
   buff: number
+  /** Away at the boxing camp since `start`, for `hours`. */
+  camp: { start: number; hours: number } | null
   log: LogLine[]
 }
 
@@ -73,6 +82,10 @@ export type Trainer = {
   fit: { d: string; n: number; keys: string[] }
   /** Coin-run minigame: coins paid out on day `d`, and the best distance in metres. */
   runner: { d: string; coins: number; best: number }
+  /** Boss fights: wins paid in coins on day `d`, all wins, and the rank the next boss has. */
+  boss: { d: string; n: number; wins: number; rank: number }
+  /** EXP share: the whole party gets the EXP the active partner earns. */
+  share: boolean
 }
 
 export type Game = { v: 1; trainer: Trainer; mons: Mon[]; saved: number }

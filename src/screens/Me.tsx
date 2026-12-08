@@ -3,6 +3,10 @@ import { migrate, store, useGame } from '../store'
 import * as E from '../engine/engine'
 import type { Game } from '../engine/types'
 import { clearSprites, downloadAll } from '../media'
+import Farm from './Farm'
+import * as Camp from '../engine/camp'
+import * as T from '../engine/tuning'
+import { mmss, useNow } from '../components/common'
 
 declare const __APP_VERSION__: string
 
@@ -13,6 +17,8 @@ export default function Me() {
   const [msg, setMsg] = useState('')
   const [armed, setArmed] = useState(false)
   const [usage, setUsage] = useState('')
+  const away = Camp.inCamp(g)
+  const now = useNow(1000, away.length > 0)
   const owned = new Set(g.mons.map((m) => m.sp)).size
 
   useEffect(() => {
@@ -52,6 +58,43 @@ export default function Me() {
 
   return (
     <div className="page">
+      <h2 className="title">
+        คอกของ {t.name || 'เทรนเนอร์'} <span className="sub">แตะเพื่อทักทาย</span>
+      </h2>
+      <Farm />
+      <section className="card">
+        <h4 className="camphead">
+          ค่ายมวย <span className="sub">{away.length}/{T.CAMP.slots} ที่</span>
+        </h4>
+        {away.length === 0 ? (
+          <p className="hint">ยังไม่มีใครไปฝึก เปิดหน้าปาร์ตี้ แตะตัวที่ไม่ใช่คู่หูหลัก แล้วเลือกส่งเข้าค่ายมวย</p>
+        ) : (
+          away.map((m) => {
+            const c = Camp.campGains(m, now)
+            return (
+              <div key={m.id} className="shoprow">
+                <span>
+                  {E.displayName(m)} Lv.{m.lv}
+                  <small>
+                    {c.done ? 'ฝึกครบแล้ว' : `เหลือ ${mmss(c.left)}`} · EXP +{c.exp} · พลังหมัด +{c.str} · ความอึด +{c.sta}
+                  </small>
+                </span>
+                <button
+                  className="buy"
+                  onClick={() =>
+                    store.update(() => {
+                      const r = Camp.collectCamp(m)
+                      setMsg(`${E.displayName(m)} กลับมาแล้ว: EXP +${r.exp}${r.ups ? ` · เลเวล ${m.lv}` : ''}`)
+                    })
+                  }
+                >
+                  รับกลับ
+                </button>
+              </div>
+            )
+          })
+        )}
+      </section>
       <h2 className="title">เทรนเนอร์</h2>
       <section className="card">
         <label className="field">
@@ -77,6 +120,13 @@ export default function Me() {
           <span>
             โหมดเลือกได้อิสระ
             <small>รับเลี้ยงตัวไหนก็ได้จากโปเกเด็กซ์ ปิดเพื่อเล่นแบบต้องจับเองจากการเดิน/วิ่ง และฟักไข่</small>
+          </span>
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={t.share} onChange={(e) => store.update((gg) => void (gg.trainer.share = e.target.checked))} />
+          <span>
+            แชร์ EXP ทั้งปาร์ตี้
+            <small>EXP ที่คู่หูตัวหลักได้ ทุกตัวในปาร์ตี้ได้เท่ากันเต็มจำนวน ไม่หาร (ความสนิทและค่าการฝึกยังเป็นของตัวที่ลงมือ)</small>
           </span>
         </label>
         <label className="check">

@@ -1,0 +1,149 @@
+// Boss-fight minigame: type match-ups, who the boss is, how strong both sides are, and what a fight pays. Pure rules, no React.
+import type { Mon, Trainer } from './types'
+import * as T from './tuning'
+import { DEX, pick, sp, today } from './engine'
+
+/* ---------- types ---------- */
+// attacker -> [strong against, weak against, no effect on]
+const CHART: Record<string, [string, string, string]> = {
+  normal: ['', 'rock steel', 'ghost'],
+  fire: ['grass ice bug steel', 'fire water rock dragon', ''],
+  water: ['fire ground rock', 'water grass dragon', ''],
+  electric: ['water flying', 'electric grass dragon', 'ground'],
+  grass: ['water ground rock', 'fire grass poison flying bug dragon steel', ''],
+  ice: ['grass ground flying dragon', 'fire water ice steel', ''],
+  fighting: ['normal ice rock dark steel', 'poison flying psychic bug fairy', 'ghost'],
+  poison: ['grass fairy', 'poison ground rock ghost', 'steel'],
+  ground: ['fire electric poison rock steel', 'grass bug', 'flying'],
+  flying: ['grass fighting bug', 'electric rock steel', ''],
+  psychic: ['fighting poison', 'psychic steel', 'dark'],
+  bug: ['grass psychic dark', 'fire fighting poison flying ghost steel fairy', ''],
+  rock: ['fire ice flying bug', 'fighting ground steel', ''],
+  ghost: ['psychic ghost', 'dark', 'normal'],
+  dragon: ['dragon', 'steel', 'fairy'],
+  dark: ['psychic ghost', 'fighting dark fairy', ''],
+  steel: ['ice rock fairy', 'fire water electric steel', ''],
+  fairy: ['fighting dragon dark', 'fire poison steel', ''],
+}
+
+/** Damage multiplier of an attack type against a defender: strong, even or weak, so that no fight is hopeless. */
+export function typeMult(att: string, defs: string[]) {
+  const c = CHART[att]
+  if (!c) return 1
+  let m = 1
+  for (const d of defs) {
+    if (c[0].split(' ').includes(d)) m *= 2
+    else if (c[1].split(' ').includes(d) || c[2].split(' ').includes(d)) m *= 0.5
+  }
+  return m > 1 ? T.BOSS.strong : m < 1 ? T.BOSS.weak : 1
+}
+
+/* ---------- specials and boss attacks ---------- */
+export type Special = 'blast' | 'beam' | 'spread' | 'slow' | 'drain' | 'shield'
+export const SPECIAL: Record<string, Special> = {
+  fire: 'blast', fighting: 'blast', ground: 'blast', rock: 'blast',
+  electric: 'beam', psychic: 'beam', dragon: 'beam', steel: 'beam',
+  water: 'spread', flying: 'spread', bug: 'spread', normal: 'spread',
+  ice: 'slow', ghost: 'slow', dark: 'slow',
+  grass: 'drain', poison: 'drain',
+  fairy: 'shield',
+}
+export const SPECIAL_TH: Record<Special, [string, string]> = {
+  blast: ['ระเบิด', 'ลูกพลังระเบิดวงกว้าง ล้างกระสุนรอบบอส'],
+  beam: ['ลำแสง', 'ลำแสงทะลุทั้งแนว ล้างกระสุนที่ขวาง'],
+  spread: ['ยิงกระจาย', 'ยิงรัวเป็นพัดสามชุด'],
+  slow: ['ชะลอเวลา', 'บอสและกระสุนช้าลง 4 วินาที'],
+  drain: ['ดูดพลัง', 'โจมตีแล้วได้หัวใจคืน 1 ดวง'],
+  shield: ['โล่', 'โล่กันกระสุน 5 วินาที สะท้อนดาเมจกลับ'],
+}
+
+export type Pattern = 'fan' | 'wave' | 'snipe' | 'rain' | 'rocks'
+export const PATTERN: Record<string, Pattern> = {
+  fire: 'fan', dragon: 'fan', fighting: 'fan', flying: 'fan',
+  water: 'wave', ice: 'wave', psychic: 'wave', fairy: 'wave',
+  electric: 'snipe', steel: 'snipe', dark: 'snipe', ghost: 'snipe',
+  grass: 'rain', bug: 'rain', poison: 'rain', normal: 'rain',
+  rock: 'rocks', ground: 'rocks',
+}
+
+/* ---------- the two sides ---------- */
+const IN_DEX = (id: number) => id <= 251
+/** Bosses are fully grown; legendaries only turn up from rank 8. */
+export function pickBoss(rank: number, rnd = Math.random) {
+  const pool = DEX.filter((s) => !s.baby && !s.evos.some((e) => IN_DEX(e.to)) && (!s.legend || rank >= 8))
+  return pick(pool.map((s) => [s.id, s.legend ? 0.25 : s.from ? 1 : 0.5] as const), rnd)
+}
+
+/** The first stage of a species' line: what turns up to be caught after a win. */
+export function rootOf(id: number) {
+  let s = sp(id)
+  while (s.from && IN_DEX(s.from)) s = sp(s.from)
+  return s.id
+}
+
+/** How strong a boss of this rank is; its species' bulk (HP and defence) scales the HP. */
+export function bossStats(rank: number, bossSp?: number) {
+  const B = T.BOSS
+  const r = Math.max(0, Math.min(B.maxRank, rank))
+  const st = bossSp ? sp(bossSp).stats : null
+  const bulk = st ? B.bossBulkBase + ((st.hp + st.def) / 2) * B.bossBulkPer : 1
+  return { hp: Math.round((B.hp + r * B.hpPerRank) * bulk), rate: 1 + r * B.ratePerRank, speed: 1 + r * B.speedPerRank }
+}
+
+export function playerStats(m: Mon, bossSp: number) {
+  const B = T.BOSS
+  const mine = sp(m.sp).types
+  const theirs = sp(bossSp).types
+  const mult = typeMult(mine[0], theirs)
+  const resist = typeMult(theirs[0], mine) < 1
+  const st = sp(m.sp).stats
+  const atk = B.atkBase + Math.max(st.atk, st.spa) * B.atkPer
+  const rate = B.speBase + st.spe * B.spePer
+  const bulky = (st.hp + st.def + st.spd) / 3 >= B.bulkForHeart
+  const power = atk * (1 + (T.statLevel(m.str) - 1) * B.dmgPerStrLv) * (1 + m.lv * B.dmgPerLv)
+  return {
+    type: mine[0],
+    mult,
+    resist,
+    atk,
+    rate,
+    bulky,
+    power,
+    dmg: B.shotDmg * power * mult,
+    fireEvery: B.fireEvery / rate,
+    hearts: Math.min(B.heartsMax, B.hearts + Math.floor((T.statLevel(m.sta) - 1) / B.staLvPerHeart) + (resist ? 1 : 0) + (bulky ? 1 : 0)),
+    charge: B.chargePerHit * (1 + (T.statLevel(m.mind) - 1) * B.chargePerMindLv),
+    special: SPECIAL[mine[0]] ?? 'spread',
+  }
+}
+
+/* ---------- rewards ---------- */
+export type BossReward = { win: boolean; exp: number; coins: number; capped: boolean; str: number; bond: number; rank: number; encounter: number | null }
+
+export function bossReward(t: Trainer, win: boolean, progress: number, bossSp: number, now = Date.now(), rnd = Math.random): BossReward {
+  const B = T.BOSS
+  const rank = t.boss.rank
+  const p = Math.max(0, Math.min(1, progress))
+  if (!win) return { win, exp: Math.round(B.loseExp * p), coins: 0, capped: false, str: Math.round(B.str * p * 0.5), bond: p >= 0.25 ? 1 : 0, rank, encounter: null }
+  const paid = (t.boss.d === today(now) ? t.boss.n : 0) < B.paidWinsPerDay
+  return {
+    win,
+    exp: B.winExp + rank * B.winExpPerRank,
+    coins: paid ? B.winCoins + rank * B.winCoinsPerRank : 0,
+    capped: !paid,
+    str: B.str,
+    bond: B.bond,
+    rank,
+    encounter: !sp(bossSp).legend && rnd() < B.encounterChance ? rootOf(bossSp) : null,
+  }
+}
+
+export function applyBoss(t: Trainer, r: BossReward, win: boolean, now = Date.now()) {
+  const d = today(now)
+  if (t.boss.d !== d) t.boss = { ...t.boss, d, n: 0 }
+  if (!win) return
+  t.boss.n++
+  t.boss.wins++
+  t.boss.rank = Math.min(T.BOSS.maxRank, t.boss.rank + 1)
+  t.coins += r.coins
+}

@@ -4,7 +4,8 @@ export const DECAY = {
   maxHours: 72,
   pcFactor: 0.5,
   awake: { hunger: 4, energy: -2.5, mood: 3, moodHungry: 7 },
-  asleep: { hunger: 2, energy: 22, mood: 1 },
+  // sleep is the rest between sessions: a full recharge takes about 25 minutes
+  asleep: { hunger: 2, energy: 240, mood: 1 },
   hungryBelow: 25,
   starvingBelow: 10,
   starvingBondPerHour: 1,
@@ -12,9 +13,24 @@ export const DECAY = {
 
 export const TRAIN_MIN = { energy: 15, hunger: 15 }
 
-export const PET = { mood: 5, exp: 1, bond: 4, bondPerDay: 20, maxPerDay: 30 }
+// Speed dials for everything the active partner earns (applied in gainParty).
+export const RATE = { exp: 2, bond: 2 }
 
-export const MED = { mind: 12, exp: 8, bond: 6, mood: 4, energy: 2, finishBond: 10, coins: 2, options: [1, 3, 5, 10] }
+// Touch costs no energy, so its bond has a daily count (a generous one). Whatever costs energy has no daily limit.
+export const PET = { mood: 5, exp: 1, bond: 4, bondPerDay: 60, maxPerDay: 90 }
+
+// Playing with the partner on the home scene. Bond and EXP are paid up to the daily counts; mood always rises.
+// A wish is something the partner asks for now and then; granting it in time pays the bonus.
+export const PLAY = {
+  stroke: { mood: 2, exp: 0.5, bond: 1, perDay: 120 },
+  hug: { mood: 10, exp: 3, bond: 8, perDay: 15 },
+  tickle: { mood: 3 },
+  ball: { mood: 8, exp: 4, bond: 5, energy: 3, hunger: 2, perDay: Infinity, minEnergy: 8 },
+  wish: { mood: 10, exp: 6, bond: 10, coins: 5, perDay: Infinity, everyMin: 4, lifeMin: 5, chance: 0.6 },
+}
+
+// meditation is the quick rest: every minute gives energy back
+export const MED = { mind: 12, exp: 8, bond: 6, mood: 4, energy: 8, finishBond: 10, coins: 2, options: [1, 3, 5, 10] }
 
 export const PUNCH = { seconds: 15, strPerHit: 0.6, expPerHit: 0.35, expBase: 5, bond: 6, energy: 12, hunger: 8, mood: 5, hitsPerCoin: 5, buffMult: 1.5 }
 
@@ -78,6 +94,8 @@ export const RUNNER = {
   energy: 8,
   hunger: 4,
   mood: 6,
+  // the field is full of coins, so several collected coins pay one real coin
+  collectPerCoin: 5,
   coinValue: 1,
   coinsPerDay: 150,
   expPerMeter: 0.12,
@@ -87,13 +105,91 @@ export const RUNNER = {
   bond: 2,
   minMeters: 30,
   // feel of the game (logical pixels and seconds)
-  gravity: 1900,
-  jump: 600,
-  doubleJump: 470,
+  // gravity and jump speeds are for a field of the base height; a taller screen scales both, so timing stays the same
+  gravity: 1700,
+  jumps: [640, 560, 480],
   speedStart: 185,
   speedMax: 430,
   accel: 4.5,
   pxPerMeter: 20,
+  // lives: a hit costs one and makes the partner untouchable for a moment; a lost life grows back after regenSec without a hit
+  lives: 3,
+  invSec: 1.5,
+  regenSec: 15,
+  regenPerMeter: 0.02,
+  // pick-ups: the bolt speeds the run up and smashes obstacles, the magnet pulls coins in, the heart gives a life back
+  boostSec: 4,
+  boostMult: 1.6,
+  smashCoins: 3,
+  magnetSec: 7,
+  magnetRange: 140,
+  itemEveryPx: [800, 1400],
+  heartCoins: 5,
+}
+
+// Boss-fight minigame: the partner shoots up at a wild boss and dodges left and right.
+// Punch power adds damage, stamina adds hearts, mind charges the special faster.
+export const BOSS = {
+  energy: 12,
+  hunger: 6,
+  mood: 8,
+  // a lost fight costs only this share of the energy and hunger
+  loseCost: 0.5,
+  maxRank: 30,
+  // player
+  hearts: 3,
+  heartsMax: 6,
+  staLvPerHeart: 4,
+  invSec: 1.4,
+  regenSec: 14,
+  moveSpeed: 900,
+  fireEvery: 0.2,
+  shotSpeed: 540,
+  shotDmg: 10,
+  dmgPerStrLv: 0.05,
+  dmgPerLv: 0.01,
+  // the species' own stats: attack (the better of the two) scales damage, speed the rate of fire, bulk gives a heart
+  atkBase: 0.6,
+  atkPer: 1 / 125,
+  speBase: 0.85,
+  spePer: 1 / 400,
+  bulkForHeart: 90,
+  // the boss's own bulk scales its HP
+  bossBulkBase: 0.8,
+  bossBulkPer: 1 / 300,
+  chargePerHit: 2.2,
+  chargePerMindLv: 0.06,
+  specialDmg: 170,
+  // boss
+  hp: 1150,
+  hpPerRank: 110,
+  ratePerRank: 0.025,
+  speedPerRank: 0.02,
+  phases: [0.6, 0.3],
+  // type match-up: damage multiplier when strong or weak against the boss
+  strong: 1.6,
+  weak: 0.65,
+  // rewards
+  winExp: 60,
+  winExpPerRank: 15,
+  loseExp: 18,
+  winCoins: 25,
+  winCoinsPerRank: 3,
+  paidWinsPerDay: 5,
+  str: 6,
+  bond: 5,
+  encounterChance: 0.35,
+}
+
+// Boxing camp: a partner that is not the active one trains there on its own while real time passes, app closed or not.
+export const CAMP = {
+  hours: [1, 4, 8],
+  slots: 3,
+  feePerHour: 15,
+  expPerHour: 150,
+  strPerHour: 40,
+  staPerHour: 25,
+  hungerPerHour: 6,
 }
 
 export const START ={ coins: 300, inv: { pokeball: 5, protein: 2, sweet: 2 } as Record<string, number> }

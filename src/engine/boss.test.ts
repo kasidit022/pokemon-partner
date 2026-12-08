@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest'
+import { gainParty, newGame, newMon, sp } from './engine'
+import { BOSS, CAMP, RATE } from './tuning'
+import { campError, campFee, campGains, collectCamp, sendToCamp } from './camp'
+import { applyBoss, bossReward, bossStats, pickBoss, playerStats, rootOf, typeMult } from './boss'
+
+const NOON = new Date(2026, 11, 8, 12).getTime()
+
+describe('type match-ups', () => {
+  it('is strong, even or weak', () => {
+    expect(typeMult('fire', ['grass'])).toBe(BOSS.strong)
+    expect(typeMult('fire', ['water'])).toBe(BOSS.weak)
+    expect(typeMult('fire', ['normal'])).toBe(1)
+    expect(typeMult('fire', ['grass', 'bug'])).toBe(BOSS.strong) // twice strong is still strong
+    expect(typeMult('electric', ['ground'])).toBe(BOSS.weak) // no effect counts as weak
+    expect(typeMult('water', ['fire', 'water'])).toBe(1)
+  })
+})
+
+describe('boss fights', () => {
+  it('picks fully grown bosses and keeps legendaries for later ranks', () => {
+    let i = 0
+    const rnd = () => (i++ % 97) / 97
+    for (let k = 0; k < 97; k++) {
+      const s = sp(pickBoss(0, rnd))
+      expect(s.legend).toBe(false)
+      expect(s.evos.some((e) => e.to <= 251)).toBe(false)
+    }
+  })
+
+  it('finds the first stage of a line', () => {
+    expect(rootOf(6)).toBe(4)
+    expect(rootOf(25)).toBe(172)
+    expect(rootOf(143)).toBe(143)
+  })
+
+  it('gets harder with rank, and training makes the partner stronger', () => {
+    expect(bossStats(5).hp).toBeGreaterThan(bossStats(0).hp)
+    expect(bossStats(99)).toEqual(bossStats(BOSS.maxRank))
+    expect(bossStats(0, 143).hp).toBeGreaterThan(bossStats(0, 63).hp) // a bulky boss has more HP than a frail one
+    // the species' own attack and speed count: same training, different kind
+    const strong = playerStats(newMon(150, { lv: 5 }, NOON), 143)
+    const meek = playerStats(newMon(129, { lv: 5 }, NOON), 143)
+    expect(strong.power).toBeGreaterThan(meek.power * 2)
+    expect(strong.fireEvery).toBeLessThan(meek.fireEvery)
+    expect(playerStats(newMon(143, {}, NOON), 150).bulky).toBe(true)
+    const weak = newMon(4, {}, NOON) // fire
+    const fit = newMon(4, { str: 1000, sta: 1000, mind: 1000 }, NOON)
+    const a = playerStats(weak, 3) // against grass and poison
+    const b = playerStats(fit, 3)
+    expect(a).toMatchObject({ type: 'fire', mult: BOSS.strong, resist: true, hearts: BOSS.hearts + 1, special: 'blast' })
+    expect(b.dmg).toBeGreaterThan(a.dmg)
+    expect(b.hearts).toBeGreaterThan(a.hearts)
+    expect(b.charge).toBeGreaterThan(a.charge)
+    expect(playerStats(weak, 9).mult).toBe(BOSS.weak)
+  })
+
+  it('pays a win, raises the rank, and stops paying coins after the daily wins', () => {
+    const g = newGame('t', 25, NOON)
+    const r = bossReward(g.trainer, true, 1, 6, NOON, () => 0)
+    expect(r).toMatchObject({ win: true, exp: BOSS.winExp, coins: BOSS.winCoins, capped: false, encounter: 4 })
+    applyBoss(g.trainer, r, true, NOON)
+    expect(g.trainer.boss).toMatchObject({ n: 1, wins: 1, rank: 1 })
+    expect(g.trainer.coins).toBe(300 + BOSS.winCoins)
+    expect(bossReward(g.trainer, true, 1, 6, NOON, () => 0.99)).toMatchObject({ exp: BOSS.winExp + BOSS.winExpPerRank, encounter: null })
+    g.trainer.boss.n = BOSS.paidWinsPerDay
+    expect(bossReward(g.trainer, true, 1, 6, NOON)).toMatchObject({ coins: 0, capped: true })
+    expect(bossReward(g.trainer, true, 1, 6, NOON + 864e5).capped).toBe(false)
+    expect(bossReward(g.trainer, true, 1, 150, NOON, () => 0).encounter).toBeNull() // legendaries cannot be caught this way
+  })
+
+  it('a loss pays a little for the damage done and keeps the rank', () => {
+    const g = newGame('t', 25, NOON)
+    const r = bossReward(g.trainer, false, 0.5, 6, NOON)
+    expect(r).toMatchObject({ win: false, exp: BOSS.loseExp / 2, coins: 0, encounter: null })
+    applyBoss(g.trainer, r, false, NOON)
+    expect(g.trainer.boss).toMatchObject({ n: 0, wins: 0, rank: 0 })
+  })
+})
+
+describe('EXP share', () => {
+  it('gives the whole party the full EXP, and nothing else', () => {
+    const g = newGame('t', 25, NOON)
+    const [a] = g.mons
+    const b = newMon(4, {}, NOON)
+    const boxed = newMon(7, { loc: 'pc' }, NOON)
+    g.mons.push(b, boxed)
+    const r = gainParty(g, a, { exp: 10, bond: 5, str: 3 }, NOON)
+    expect(a.exp + r.ups * 1000).toBeGreaterThan(0)
+    expect([b.exp, b.bond, b.str]).toEqual([10 * RATE.exp, 0, 0])
+    expect(a.bond).toBe(5 * RATE.bond)
+    expect(boxed.exp).toBe(0)
+    g.trainer.share = false
+    gainParty(g, a, { exp: 10 }, NOON)
+    expect(b.exp).toBe(10 * RATE.exp)
+  })
+
+  it('reports party members that levelled up', () => {
+    const g = newGame('t', 25, NOON)
+    const b = newMon(4, {}, NOON)
+    g.mons.push(b)
+    const r = gainParty(g, g.mons[0], { exp: 500 }, NOON)
+    expect(r.ups).toBeGreaterThan(0)
+    expect(r.others).toEqual([b])
+    expect(b.lv).toBeGreaterThan(5)
+  })
+})
+
+describe('boxing camp', () => {
+  it('takes a partner that is not the active one, for a fee, and pays by the time spent', () => {
+    const g = newGame('t', 25, NOON)
+    const b = newMon(4, {}, NOON)
+    g.mons.push(b)
+    expect(campError(g, g.mons[0], 1)).toBe('active')
+    g.trainer.coins = 5
+    expect(campError(g, b, 1)).toBe('coins')
+    g.trainer.coins = 300
+    expect(sendToCamp(g, b, 4, NOON)).toBe(true)
+    expect(g.trainer.coins).toBe(300 - campFee(4))
+    expect(campError(g, b, 1)).toBe('busy')
+    expect(campGains(b, NOON + 2 * 36e5)).toMatchObject({ hours: 2, done: false, exp: 2 * CAMP.expPerHour, str: 2 * CAMP.strPerHour })
+    expect(campGains(b, NOON + 9 * 36e5)).toMatchObject({ hours: 4, done: true, left: 0 })
+    const r = collectCamp(b, NOON + 9 * 36e5)
+    expect(r.exp).toBe(4 * CAMP.expPerHour)
+    expect(b.camp).toBeNull()
+    expect(b.str).toBe(4 * CAMP.strPerHour)
+    expect(b.lv).toBeGreaterThan(5)
+  })
+
+  it('has a limited number of places', () => {
+    const g = newGame('t', 25, NOON)
+    const extra = Array.from({ length: CAMP.slots + 1 }, () => newMon(4, {}, NOON))
+    g.mons.push(...extra)
+    g.trainer.coins = 9999
+    for (let i = 0; i < CAMP.slots; i++) expect(sendToCamp(g, extra[i], 1, NOON)).toBe(true)
+    expect(campError(g, extra[CAMP.slots], 1)).toBe('full')
+  })
+})

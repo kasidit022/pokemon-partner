@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEX, canTrain, catchChance, eggSpecies, eligibleEvos, evolve, gain, newGame, newMon, rollEncounters, tickMon, tierName, trained } from './engine'
-import { expToNext } from './tuning'
+import { expToNext, DECAY } from './tuning'
 import * as E2 from './engine'
 
 const NOON = new Date(2026, 0, 10, 12).getTime()
@@ -22,9 +22,9 @@ describe('decay', () => {
     expect(m.mood).toBeCloseTo(64)
   })
   it('restores energy while asleep and halves in the PC', () => {
-    const a = newMon(25, { last: NOON - 36e5, energy: 10, sleeping: true })
+    const a = newMon(25, { last: NOON - 36e4, energy: 10, sleeping: true }) // six minutes
     tickMon(a, NOON)
-    expect(a.energy).toBeCloseTo(32)
+    expect(a.energy).toBeCloseTo(10 + DECAY.asleep.energy / 10)
     const b = newMon(25, { last: NOON - 2 * 36e5, hunger: 80, loc: 'pc' })
     tickMon(b, NOON)
     expect(b.hunger).toBeCloseTo(76)

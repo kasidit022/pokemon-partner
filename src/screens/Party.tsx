@@ -4,7 +4,9 @@ import * as E from '../engine/engine'
 import * as T from '../engine/tuning'
 import { line, TYPE_TH } from '../engine/lines'
 import type { Mon } from '../engine/types'
-import { Bar, Hearts, Sheet, Sprite, Thumb, TypeChip } from '../components/common'
+import { Bar, Hearts, Sheet, Sprite, Thumb, TypeChip, mmss, useNow } from '../components/common'
+import * as Camp from '../engine/camp'
+import { chime } from '../media'
 
 export default function Party({ onEvolve, goHome }: { onEvolve: (monId: string) => void; goHome: () => void }) {
   const g = useGame()!
@@ -39,6 +41,7 @@ export default function Party({ onEvolve, goHome }: { onEvolve: (monId: string) 
               <span className="sub">
                 Lv.{m.lv} {m.id === g.trainer.active ? '· คู่หูหลัก' : ''}
                 {m.sleeping ? ' · หลับอยู่' : ''}
+                {m.camp ? ' · อยู่ค่ายมวย' : ''}
               </span>
               <Hearts bond={m.bond} />
               <div className="minibars">
@@ -93,6 +96,7 @@ function MonSheet({ mon, onClose, onEvolve, goHome }: { mon: Mon | null; onClose
   const g = useGame()!
   const [armed, setArmed] = useState(false)
   const [msg, setMsg] = useState('')
+  const now = useNow(1000, !!mon?.camp)
   if (!mon) return <Sheet open={false} title="" />
   const s = E.sp(mon.sp)
   const isActive = mon.id === g.trainer.active
@@ -104,6 +108,13 @@ function MonSheet({ mon, onClose, onEvolve, goHome }: { mon: Mon | null; onClose
     onClose()
   }
   const activeBusy = !!E.activeMon(g).act
+  const camp = Camp.campGains(mon, now)
+  const CAMP_WHY: Record<string, string> = {
+    active: 'คู่หูหลักไปค่ายไม่ได้ ตั้งตัวอื่นเป็นคู่หูหลักก่อน',
+    busy: 'ตัวนี้ยังไม่ว่าง',
+    full: `ค่ายเต็มแล้ว (${T.CAMP.slots} ที่)`,
+    coins: 'เหรียญไม่พอ',
+  }
 
   return (
     <Sheet open title={E.displayName(mon)} onClose={close}>
@@ -139,7 +150,7 @@ function MonSheet({ mon, onClose, onEvolve, goHome }: { mon: Mon | null; onClose
         />
       </label>
       <div className="btnrow">
-        {!isActive && (
+        {!isActive && !mon.camp && (
           <button
             className="btn red"
             onClick={() => {
@@ -165,7 +176,7 @@ function MonSheet({ mon, onClose, onEvolve, goHome }: { mon: Mon | null; onClose
             ตั้งเป็นคู่หูหลัก
           </button>
         )}
-        {evos.length > 0 && !mon.act && (
+        {evos.length > 0 && !mon.act && !mon.camp && (
           <button className="btn gold" onClick={() => onEvolve(mon.id)}>
             ✦ วิวัฒนาการ
           </button>
@@ -198,7 +209,7 @@ function MonSheet({ mon, onClose, onEvolve, goHome }: { mon: Mon | null; onClose
         </button>
         <button
           className="btn ghost"
-          disabled={isActive || mon.fav || g.mons.length <= 1}
+          disabled={isActive || mon.fav || !!mon.camp || g.mons.length <= 1}
           onClick={() => {
             if (!armed) return setArmed(true)
             store.update((gg) => {
@@ -210,6 +221,50 @@ function MonSheet({ mon, onClose, onEvolve, goHome }: { mon: Mon | null; onClose
           {armed ? 'แน่ใจ? แตะอีกครั้งเพื่อปล่อย' : 'ปล่อยกลับธรรมชาติ'}
         </button>
       </div>
+      <h4>ค่ายมวย</h4>
+      {mon.camp ? (
+        <>
+          <Bar value={(camp.hours / mon.camp.hours) * 100} color="var(--red)" />
+          <p className="hint">
+            {camp.done ? 'ฝึกครบแล้ว' : `เหลืออีก ${mmss(camp.left)}`} · ได้แล้ว EXP +{camp.exp} · พลังหมัด +{camp.str} · ความอึด +{camp.sta}
+          </p>
+          <button
+            className={'btn' + (camp.done ? ' red' : '')}
+            onClick={() => {
+              store.update(() => {
+                const r = Camp.collectCamp(mon)
+                setMsg(`กลับมาแล้ว: EXP +${r.exp} · พลังหมัด +${r.str} · ความอึด +${r.sta}${r.ups ? ` · เลเวลอัปเป็น ${mon.lv}!` : ''}`)
+                if (r.ups) chime([660, 880, 1046])
+              })
+            }}
+          >
+            {camp.done ? 'รับกลับบ้าน' : 'รับกลับก่อนเวลา (ได้เท่าที่ฝึกไป)'}
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="hint">
+            ส่งไปฝึกเองตามเวลาจริง ปิดแอปได้ ชั่วโมงละ EXP +{T.CAMP.expPerHour} · พลังหมัด +{T.CAMP.strPerHour} · ความอึด +{T.CAMP.staPerHour} (ค่ายรับได้ {T.CAMP.slots} ตัว)
+          </p>
+          <div className="opts camp">
+            {T.CAMP.hours.map((h) => (
+              <button
+                key={h}
+                className="opt"
+                onClick={() => {
+                  const why = Camp.campError(g, mon, h)
+                  if (why) return setMsg(CAMP_WHY[why])
+                  store.update((gg) => void Camp.sendToCamp(gg, mon, h))
+                  setMsg(`ส่ง ${E.displayName(mon)} เข้าค่ายมวย ${h} ชั่วโมงแล้ว`)
+                }}
+              >
+                {h} ชม.
+                <small>{Camp.campFee(h)} เหรียญ</small>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       {msg && <p className="hint">{msg}</p>}
       {(isActive || mon.fav) && <p className="hint">ปล่อยคู่หูหลักหรือตัวในรายการโปรดไม่ได้</p>}
       <h4>บันทึกล่าสุด</h4>

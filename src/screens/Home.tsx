@@ -3,7 +3,8 @@ import { store, ui, useGame, type UiEvent } from '../store'
 import * as E from '../engine/engine'
 import * as T from '../engine/tuning'
 import { ITEMS } from '../engine/items'
-import { line, TYPE_FX } from '../engine/lines'
+import { line, TYPE_FX, WISH } from '../engine/lines'
+import { activeWish } from '../engine/play'
 import { beep } from '../media'
 import * as A from '../actions'
 import { Bar, Coin, Hearts, Sheet, Sprite, mmss, useNow } from '../components/common'
@@ -11,6 +12,7 @@ import { claimsLeft } from '../engine/workout'
 import FitSheet from './Fit'
 import BagSheet from './Bag'
 import Runner from './Runner'
+import Boss from './Boss'
 import { runnerLeft } from '../engine/runner'
 
 type Fx = { id: number; glyph: string; color: string; left: number; bottom: number; dx: number; delay: number }
@@ -33,6 +35,17 @@ export function Scene({ onEvolve }: { onEvolve: () => void }) {
   const animT = useRef<ReturnType<typeof setTimeout>>()
   const bubT = useRef<ReturnType<typeof setTimeout>>()
   const fxId = useRef(0)
+  const scene = useRef<HTMLElement>(null)
+  // where the partner stands: px left or right of the middle
+  const [pos, setPos] = useState(0)
+  const [walk, setWalk] = useState({ ms: 400, flip: false, on: false })
+  const [toy, setToy] = useState<number | null>(null)
+  const posRef = useRef(0)
+  const toyRef = useRef(false)
+  const walkT = useRef<ReturnType<typeof setTimeout>>()
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([])
+  const gest = useRef({ id: -1, x: 0, y: 0, dist: 0, stroked: false, hugged: false, taps: [] as number[] })
+  const hugT = useRef<ReturnType<typeof setTimeout>>()
   const now = useNow(60000)
   const [c1, c2, phase] = skyFor(new Date(now).getHours())
 
@@ -56,11 +69,12 @@ export function Scene({ onEvolve }: { onEvolve: () => void }) {
           if (e.name === 'punch') setHitKey((k) => k + 1)
         } else {
           const [dg, dc] = TYPE_FX[E.sp(m.sp).types[0]] ?? TYPE_FX.normal
+          const at = (posRef.current / (scene.current?.clientWidth || 360)) * 100 // particles rise from where the partner stands
           const items: Fx[] = Array.from({ length: e.n ?? 3 }, (_, i) => ({
             id: ++fxId.current,
             glyph: e.glyph ?? dg,
             color: e.color ?? dc,
-            left: 40 + Math.random() * 20,
+            left: 40 + at + Math.random() * 20,
             bottom: 150 + Math.random() * 40,
             dx: Math.random() * 90 - 45,
             delay: i * 0.08,
@@ -73,26 +87,147 @@ export function Scene({ onEvolve }: { onEvolve: () => void }) {
     [m.sp],
   )
 
-  // idle chatter
+  const later = (fn: () => void, ms: number) => timers.current.push(setTimeout(fn, ms))
+  useEffect(
+    () => () => {
+      timers.current.forEach(clearTimeout)
+      clearTimeout(walkT.current)
+      clearTimeout(hugT.current)
+    },
+    [],
+  )
+
+  /** Walks the partner to `x` px from the middle; returns how long the walk takes. */
+  const walkTo = (x: number) => {
+    const half = Math.max(0, (scene.current?.clientWidth ?? 320) / 2 - 90)
+    const to = Math.max(-half, Math.min(half, x))
+    const d = Math.abs(to - posRef.current)
+    if (d < 6) return 0
+    const ms = 250 + d * 3.2
+    setWalk({ ms, flip: to > posRef.current, on: true })
+    posRef.current = to
+    setPos(to)
+    clearTimeout(walkT.current)
+    walkT.current = setTimeout(() => setWalk((w) => ({ ...w, on: false })), ms)
+    return ms
+  }
+  const walkRef = useRef(walkTo)
+  walkRef.current = walkTo
+
+  // idle life: chatter, a stroll, and now and then a wish
   useEffect(() => {
     const t = setInterval(() => {
       const g2 = store.get()
-      if (!g2 || document.querySelector('.sheet.on')) return
+      if (!g2 || document.querySelector('.sheet.on, .runner')) return
       const a = E.activeMon(g2)
-      if (a.act || a.sleeping || Math.random() < 0.5) return
-      ui.say(line(a.mood < 25 || a.hunger < 15 ? 'sad' : 'idle', a.bond))
-    }, 20000)
+      if (a.act || a.sleeping || toyRef.current) return
+      const had = a.wish
+      A.maybeWish()
+      if (E.activeMon(store.get()!).wish !== had) return
+      const r = Math.random()
+      if (r < 0.3) ui.say(line(a.mood < 25 || a.hunger < 15 ? 'sad' : 'idle', a.bond))
+      else if (r < 0.65) walkRef.current((Math.random() * 2 - 1) * 400)
+    }, 12000)
     return () => clearInterval(t)
   }, [])
 
+  const free = !m.sleeping && !m.act && !punchMode
+  // back to the middle to sleep, train or switch partner
+  useEffect(() => {
+    if (!free) {
+      posRef.current = 0
+      setPos(0)
+      setWalk({ ms: 400, flip: false, on: false })
+    }
+  }, [free, m.id])
+
+  const throwBall = () => {
+    if (toyRef.current || !free || !A.playBall()) return
+    const half = Math.max(40, (scene.current?.clientWidth ?? 320) / 2 - 90)
+    const x = (posRef.current > 0 ? -1 : 1) * half * (0.55 + Math.random() * 0.45)
+    toyRef.current = true
+    setToy(x)
+    later(() => {
+      const ms = walkRef.current(x)
+      later(() => {
+        setToy(null)
+        A.ballDone()
+        later(() => {
+          toyRef.current = false
+          walkRef.current(0)
+        }, 1300)
+      }, ms + 80)
+    }, 600)
+  }
+
+  // On the partner: a tap pets, rubbing back and forth strokes, holding hugs, fast taps tickle.
+  const G = gest.current
+  const endTouch = () => {
+    clearTimeout(hugT.current)
+    G.id = -1
+  }
+  const touch = {
+    onPointerDown: (e: React.PointerEvent) => {
+      Object.assign(G, { id: e.pointerId, x: e.clientX, y: e.clientY, dist: 0, stroked: false, hugged: false })
+      clearTimeout(hugT.current)
+      hugT.current = setTimeout(() => {
+        if (G.id < 0 || G.stroked) return
+        G.hugged = true
+        A.hug()
+      }, 550)
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (G.id !== e.pointerId || G.hugged) return
+      G.dist += Math.abs(e.clientX - G.x) + Math.abs(e.clientY - G.y)
+      G.x = e.clientX
+      G.y = e.clientY
+      if (G.dist < 70) return
+      G.dist = 0
+      G.stroked = true
+      clearTimeout(hugT.current)
+      A.stroke()
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      const tap = G.id === e.pointerId && !G.stroked && !G.hugged
+      endTouch()
+      if (!tap) return
+      const t = performance.now()
+      G.taps = G.taps.filter((x) => t - x < 900)
+      G.taps.push(t)
+      if (G.taps.length >= 4) {
+        G.taps = []
+        A.tickle()
+      } else A.pet()
+    },
+    onPointerCancel: endTouch,
+    onPointerLeave: endTouch,
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    // keyboard and screen readers: pointer taps are handled above
+    onClick: (e: React.MouseEvent) => {
+      if (e.detail === 0) A.pet()
+    },
+  }
+
+  const wish = activeWish(m)
   const base = m.sleeping ? 'sleep' : m.act ? (m.act.type === 'med' ? 'med' : 'run') : m.mood < 25 || m.hunger < 15 ? 'sad' : 'idle'
-  const cls = ['scene', phase, m.sleeping && 'sleeping', m.act?.type === 'med' && 'meditating', m.act && m.act.type !== 'med' && 'running', punchMode ? 'punching' : '']
+  const cls = ['scene', phase, wish && 'haswish', m.sleeping && 'sleeping', m.act?.type === 'med' && 'meditating', m.act && m.act.type !== 'med' && 'running', punchMode ? 'punching' : '']
     .filter(Boolean)
     .join(' ')
   const evos = E.eligibleEvos(m, g.trainer.inv)
 
   return (
-    <section className={cls} style={{ background: `linear-gradient(${c1}, ${c2} 65%)` }} aria-label="ฉากคู่หู">
+    <section
+      ref={scene}
+      className={cls}
+      style={{ background: `linear-gradient(${c1}, ${c2} 65%)`, ['--px' as string]: pos + 'px', ['--pd' as string]: walk.ms + 'ms' }}
+      aria-label="ฉากคู่หู"
+      onPointerDown={(e) => {
+        // a tap on the ground calls the partner over
+        if (!free || toyRef.current || (e.target as HTMLElement).closest('button')) return
+        const r = e.currentTarget.getBoundingClientRect()
+        walkTo(e.clientX - r.left - r.width / 2)
+      }}
+    >
       {phase === 'night' && <div className="stars" />}
       <div className="cloud" />
       <div className="cloud c2" />
@@ -104,13 +239,21 @@ export function Scene({ onEvolve }: { onEvolve: () => void }) {
       <div key={hitKey} className={'bag' + (hitKey ? ' hit' : '')}>
         <div />
       </div>
-      <button className="pw" onClick={A.pet} aria-label="ลูบหัว">
-        <div className={'pet ' + (anim || base)}>
+      {toy !== null && (
+        <div className="toy" style={{ transform: `translateX(${toy}px)` }}>
+          <i className="toyball" />
+        </div>
+      )}
+      <button className={'pw' + (walk.flip ? ' flip' : '')} aria-label="ลูบหัว" {...touch}>
+        <div className={'pet ' + (anim || (walk.on ? 'run' : base))}>
           <Sprite id={m.sp} shiny={m.shiny} />
         </div>
       </button>
       <div className="dim" />
-      <div className={'bub' + (bubble ? ' on' : '')}>{bubble}</div>
+      {wish && <div className="wish">{WISH[wish.k][0]}</div>}
+      <div className={'bub' + (bubble ? ' on' : '')} style={{ left: `calc(50% + ${pos * 0.6}px)` }}>
+        {bubble}
+      </div>
       {fx.map((f) => (
         <span
           key={f.id}
@@ -125,7 +268,13 @@ export function Scene({ onEvolve }: { onEvolve: () => void }) {
           ✦ พร้อมวิวัฒนาการ
         </button>
       )}
-      <div className="tip">แตะตัวคู่หูเพื่อลูบหัว</div>
+      {free && (
+        <button className="ballbtn" onClick={throwBall} disabled={toy !== null}>
+          <i className="toyball" />
+          โยนบอล
+        </button>
+      )}
+      <div className="tip">แตะ = ลูบหัว · ถูไปมา = ลูบตัว · กดค้าง = กอด · แตะรัวๆ = จั๊กจี้ · แตะพื้น = เรียกมา</div>
     </section>
   )
 }
@@ -155,6 +304,7 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
   const [sheet, setSheet] = useState<'' | 'feed' | 'med' | 'punch' | 'walk' | 'fit' | 'bag' | 'result'>('')
   const [result, setResult] = useState('')
   const [run, setRun] = useState(false)
+  const [boss, setBoss] = useState(false)
   const t = g.trainer
   const sp = E.sp(m.sp)
   const n = m.lv >= 100 ? 1 : m.exp / T.expToNext(m.lv)
@@ -258,7 +408,21 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
         <span>
           มินิเกม วิ่งเก็บเหรียญ
           <small>
-            กระโดดข้ามสิ่งกีดขวาง เก็บเหรียญ · สถิติ {t.runner.best} ม. · วันนี้รับได้อีก {runnerLeft(t)} เหรียญ
+            เหรียญเต็มจอ · 3 ชีวิต · เก็บสายฟ้าเร่งสปีด · สถิติ {t.runner.best} ม. · วันนี้รับได้อีก {runnerLeft(t)} เหรียญ
+          </small>
+        </span>
+      </button>
+
+      <button className="card fitbtn" onClick={() => setBoss(true)} disabled={!!m.act}>
+        <span className="dot boss">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 3l2.2 5.6L20 9.2l-4.4 3.9L17 19l-5-3-5 3 1.4-5.9L4 9.2l5.8-.6z" fill="#fff" />
+          </svg>
+        </span>
+        <span>
+          มินิเกม ตีบอส
+          <small>
+            ลากหลบซ้ายขวา ยิงบอส ปล่อยพลังตามธาตุ · บอสระดับ {t.boss.rank + 1} · ชนะแล้ว {t.boss.wins} ตัว
           </small>
         </span>
       </button>
@@ -332,6 +496,7 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
       <PunchSheet open={sheet === 'punch'} onClose={() => setSheet('')} />
       <FitSheet open={sheet === 'fit'} onClose={() => setSheet('')} />
       <Runner open={run} onClose={() => setRun(false)} />
+      <Boss open={boss} onClose={() => setBoss(false)} />
       <BagSheet open={sheet === 'bag'} onClose={() => setSheet('')} onEvolve={onEvolveMon} />
 
       <Sheet open={sheet === 'result'} title="เสร็จแล้ว!" onClose={() => setSheet('')}>
