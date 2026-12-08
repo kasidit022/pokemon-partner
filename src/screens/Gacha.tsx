@@ -1,0 +1,177 @@
+import { useEffect, useRef, useState } from 'react'
+import { useGame } from '../store'
+import * as E from '../engine/engine'
+import * as T from '../engine/tuning'
+import * as K from '../engine/gacha'
+import * as A from '../actions'
+import type { Rar } from '../engine/types'
+import { beep, chime } from '../media'
+import { Coin, Sprite, TypeChip } from '../components/common'
+
+type Stage = 'pack' | 'card' | 'shown'
+const RAR_TH: Record<Rar, string> = { R: 'R', SR: 'SR ★', SSR: 'SSR 👑' }
+
+/** Card packs: drag a finger along the top of the pack to tear it open, then tap the card to turn it over. */
+export default function Gacha({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const g = useGame()!
+  const [pack, setPack] = useState<ReturnType<typeof A.gachaPeek>>(null)
+  const [stage, setStage] = useState<Stage>('pack')
+  const [tear, setTear] = useState(0) // 0..1: how far the top is torn
+  const [msg, setMsg] = useState('')
+  const drag = useRef<{ x0: number; w: number } | null>(null)
+  const left = K.packsNow(g.trainer)
+
+  const next = () => {
+    setPack(A.gachaPeek())
+    setStage('pack')
+    setTear(0)
+  }
+  useEffect(() => {
+    if (!open) return
+    setMsg('')
+    next()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
+
+  const rip = () => {
+    if (stage !== 'pack' || !pack) return
+    setTear(1)
+    chime([220, 330, 440], 40, 'sawtooth')
+    setTimeout(() => setStage('card'), 350)
+  }
+  const down = (e: React.PointerEvent) => {
+    if (stage !== 'pack' || !pack) return
+    const r = e.currentTarget.getBoundingClientRect()
+    drag.current = { x0: e.clientX, w: r.width }
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      /* the drag still works while the finger stays on the pack */
+    }
+  }
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d || stage !== 'pack') return
+    const p = Math.max(0, Math.min(1, Math.abs(e.clientX - d.x0) / (d.w * 0.75)))
+    if (p > tear + 0.08) beep(300 + p * 500, 0.03, 'sawtooth', 0.02)
+    setTear(p)
+    if (p >= 1) {
+      drag.current = null
+      rip()
+    }
+  }
+  const up = () => {
+    if (drag.current && tear < 1) setTear(0)
+    drag.current = null
+  }
+
+  const flip = () => {
+    if (stage !== 'card' || !pack) return
+    setStage('shown')
+    if (pack.rar === 'SSR') chime([523, 659, 784, 1046, 1319, 1568], 90)
+    else if (pack.rar === 'SR') chime([659, 880, 1175], 90)
+    else chime([523, 659], 80, 'sine')
+  }
+  const take = (keep: boolean) => {
+    if (!pack) return
+    const s = E.sp(pack.sp)
+    A.gachaTake(keep)
+    setMsg(keep ? `${s.en}${T.RAR_MARK[pack.rar]} เข้าทีมแล้ว` : `แลก ${s.en} เป็น ${T.GACHA.sell[pack.rar]} เหรียญ`)
+    next()
+  }
+
+  if (!open) return null
+  const s = pack ? E.sp(pack.sp) : null
+  const have = pack ? g.mons.filter((m) => m.sp === pack.sp) : []
+  const glow = pack?.rar === 'SSR' ? ' ssr' : pack?.rar === 'SR' ? ' sr' : ''
+
+  return (
+    <div className="runner mini" role="dialog" aria-label="เปิดซองการ์ด">
+      <div className="runtop">
+        <span className="runstat">ซองการ์ด</span>
+        <span className="runstat sub">
+          เหลือ {left} ซอง · <Coin n={g.trainer.coins} />
+        </span>
+        <button className="x" onClick={onClose} aria-label="ปิด">
+          ×
+        </button>
+      </div>
+      <div className="runpanel gacha">
+        {msg && <p className="toastline">{msg}</p>}
+        {!pack && (
+          <>
+            <p className="result">ซองหมดแล้ว</p>
+            <p className="hint center">
+              ได้ซองฟรีวันละ {T.GACHA.perDay} ซอง ไม่ได้เปิดก็สะสมไว้ได้สูงสุด {T.GACHA.max} ซอง · โอกาส SSR {T.GACHA.ssr * 100}% · SR {T.GACHA.sr * 100}% · ทุก {T.GACHA.pity} ซองได้ SR ขึ้นไปอย่างน้อย 1 ใบ
+            </p>
+            <button className="btn ghost" onClick={onClose}>
+              กลับ
+            </button>
+          </>
+        )}
+
+        {pack && stage === 'pack' && (
+          <>
+            <div className={'pack' + glow} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+              <div className="packtop" style={{ transform: `translateY(${-tear * 26}px) rotate(${tear * 14}deg)`, opacity: 1 - tear * 0.7 }}>
+                <i style={{ width: tear * 100 + '%' }} />
+              </div>
+              <div className="packbody">
+                <span className="packball" />
+                <b>PARTNER PACK</b>
+                <small>1 ใบ</small>
+              </div>
+            </div>
+            <p className="hint center">ใช้นิ้วปาดไปด้านข้างตามรอยปรุเพื่อฉีกซอง</p>
+            <button className="btn ghost" onClick={rip}>
+              ฉีกซองเลย
+            </button>
+          </>
+        )}
+
+        {pack && s && stage !== 'pack' && (
+          <>
+            <button className={'gcard' + (stage === 'shown' ? ' up' : '') + (stage === 'shown' ? glow : '')} onClick={flip} aria-label={stage === 'shown' ? s.en : 'แตะเพื่อพลิกการ์ด'}>
+              <span className="gback">
+                <span className="packball" />
+              </span>
+              <span className="gface">
+                <em>{RAR_TH[pack.rar]}</em>
+                {stage === 'shown' && <Sprite id={pack.sp} shiny={pack.shiny} />}
+                <b>
+                  {s.en}
+                  {T.RAR_MARK[pack.rar]}
+                  {pack.shiny ? ' ✦' : ''}
+                </b>
+                <span className="chips">
+                  {s.types.map((t) => (
+                    <TypeChip key={t} t={t} />
+                  ))}
+                </span>
+                <small>
+                  Lv.{T.adoptLevel(E.depth(pack.sp))} · {pack.rar === 'R' ? 'ค่าพลังปกติ' : `ดาเมจและ HP ในยิม +${Math.round((T.rarBonus(pack.rar) - 1) * 100)}%`}
+                </small>
+              </span>
+            </button>
+            {stage === 'card' && <p className="hint center">แตะการ์ดเพื่อพลิก</p>}
+            {stage === 'shown' && (
+              <>
+                <p className="hint center">
+                  {have.length ? `มี ${s.en} อยู่แล้ว ${have.length} ตัว (${have.map((m) => `${m.rar ?? 'R'} Lv.${m.lv}`).join(', ')})` : `ยังไม่มี ${s.en} ในทีม`}
+                </p>
+                <div className="btnpair">
+                  <button className="btn red" onClick={() => take(true)}>
+                    เก็บไว้
+                  </button>
+                  <button className="btn ghost" onClick={() => take(false)}>
+                    แลก {T.GACHA.sell[pack.rar]} เหรียญ
+                  </button>
+                </div>
+              </>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

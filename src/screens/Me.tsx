@@ -101,6 +101,7 @@ export default function Me() {
               ['จับคู่การ์ด เปิดครบ', `${st.memoryClear ?? 0} ครั้ง`],
               ['ตกปลา ตกได้', `${st.fishLanded ?? 0} ครั้ง`],
               ['แรร์แคนดี้ที่ใช้', `${st.candy ?? 0} เม็ด`],
+              ['ซองที่เปิด · SR · SSR', `${st.packs ?? 0} · ${st.packSR ?? 0} · ${st.packSSR ?? 0}`],
               ['Pikachu สีดำ', t.black ? 'ได้แล้ว' : 'ยังไม่ได้'],
             ] as [string, string][]
           ).map(([k, v]) => (

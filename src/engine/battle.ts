@@ -2,7 +2,7 @@
 // Attack beats charge, charge beats guard, guard beats attack. A full gauge turns the next attack into a special.
 import type { Mon, Trainer } from './types'
 import * as T from './tuning'
-import { sp, today } from './engine'
+import { displayName, sp, today } from './engine'
 import { typeMult } from './boss'
 
 export type Move = 'atk' | 'chg' | 'grd'
@@ -13,11 +13,11 @@ const BEATS: Record<Move, Move> = { atk: 'chg', chg: 'grd', grd: 'atk' }
 export type Fighter = { sp: number; name: string; lv: number; hp: number; max: number; gauge: number; pow: number; def: number; types: string[] }
 
 /** A fighter of this species and level. Punch power adds damage, stamina adds HP, a held item its own bonus. */
-export function fighter(spId: number, lv: number, o: { name?: string; str?: number; sta?: number; held?: string } = {}): Fighter {
+export function fighter(spId: number, lv: number, o: { name?: string; str?: number; sta?: number; held?: string; rar?: 'SR' | 'SSR' } = {}): Fighter {
   const G = T.GYM
   const s = sp(spId)
   const st = s.stats
-  const max = Math.round((G.hp + st.hp * G.hpPerStat + lv * G.hpPerLv) * (1 + (T.statLevel(o.sta ?? 0) - 1) * G.perStaLv) * (o.held === 'heart-charm' ? T.HELD.heartHp : 1))
+  const max = Math.round((G.hp + st.hp * G.hpPerStat + lv * G.hpPerLv) * (1 + (T.statLevel(o.sta ?? 0) - 1) * G.perStaLv) * (o.held === 'heart-charm' ? T.HELD.heartHp : 1) * T.rarBonus(o.rar))
   return {
     sp: spId,
     name: o.name ?? s.en,
@@ -25,12 +25,12 @@ export function fighter(spId: number, lv: number, o: { name?: string; str?: numb
     hp: max,
     max,
     gauge: 0,
-    pow: (Math.max(st.atk, st.spa) / 90) * (1 + lv * G.powPerLv) * (1 + (T.statLevel(o.str ?? 0) - 1) * G.perStrLv) * (o.held === 'power-band' ? T.HELD.power : 1),
+    pow: (Math.max(st.atk, st.spa) / 90) * (1 + lv * G.powPerLv) * (1 + (T.statLevel(o.str ?? 0) - 1) * G.perStrLv) * (o.held === 'power-band' ? T.HELD.power : 1) * T.rarBonus(o.rar),
     def: 0.7 + (st.def + st.spd) / 400,
     types: s.types,
   }
 }
-export const fighterOf = (m: Mon) => fighter(m.sp, m.lv, { name: m.nick || sp(m.sp).en, str: m.str, sta: m.sta, held: m.held })
+export const fighterOf = (m: Mon) => fighter(m.sp, m.lv, { name: displayName(m), str: m.str, sta: m.sta, held: m.held, rar: m.rar })
 
 export const hit = (a: Fighter, d: Fighter, k = 1) => Math.max(1, Math.round((T.GYM.base * a.pow * typeMult(a.types[0], d.types) * k) / d.def))
 

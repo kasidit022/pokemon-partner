@@ -96,7 +96,8 @@ export function newGame(name: string, starter: number, now = Date.now()): Game {
   return { v: 1, trainer, mons: [m], saved: now }
 }
 
-export const displayName = (m: Mon) => m.nick || sp(m.sp).en
+/** The name shown: SR partners carry a star after it, SSR ones a crown. */
+export const displayName = (m: Mon) => (m.nick || sp(m.sp).en) + T.RAR_MARK[m.rar ?? 'R']
 
 /* ---------- time ---------- */
 export function tickMon(m: Mon, now = Date.now()) {

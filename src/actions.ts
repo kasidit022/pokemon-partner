@@ -7,6 +7,7 @@ import * as P from './engine/play'
 import * as B from './engine/boss'
 import * as M from './engine/mini'
 import * as G from './engine/battle'
+import * as K from './engine/gacha'
 import { item } from './engine/items'
 import { line, TYPE_FX, WISH } from './engine/lines'
 import { beep, chime } from './media'
@@ -487,6 +488,17 @@ export function gymResult(i: number, win: boolean): G.GymReward | null {
     out = r
   })
   return out
+}
+
+/** The pack to show next (rolled and saved on first sight), or null when none is left. */
+export function gachaPeek(): ReturnType<typeof K.nextPack> {
+  const box: { v: ReturnType<typeof K.nextPack> } = { v: null }
+  store.update((g) => void (box.v = K.nextPack(g.trainer)))
+  return box.v
+}
+/** Opens the pack shown: keep the partner, or swap it for coins. */
+export function gachaTake(keep: boolean) {
+  store.update((g) => void K.takePack(g, keep))
 }
 
 /** Puts a held item on a partner, or takes it off with ''. */

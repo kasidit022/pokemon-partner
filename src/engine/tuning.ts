@@ -216,6 +216,20 @@ export const LEVEL = { coins: 0.01, drop: 0.004 }
 export const HELD = { power: 1.15, heartHp: 1.2, hearts: 1, claw: 1.12, coin: 1.2, egg: 1.2 }
 export const levelCoins = (lv: number, held?: string) => (1 + lv * LEVEL.coins) * (held === 'amulet-coin' ? HELD.coin : 1)
 
+// Card packs: perDay free ones a day, stacking up to max. bonus multiplies damage (boss and battles) and battle HP.
+// Every `pity`-th pack in a row without an SR or better is an SR. sell is the coins for a partner not kept.
+export const GACHA = {
+  perDay: 5,
+  max: 10,
+  sr: 0.17,
+  ssr: 0.03,
+  pity: 5,
+  bonus: { R: 1, SR: 1.1, SSR: 1.2 },
+  sell: { R: 15, SR: 60, SSR: 200 },
+}
+export const rarBonus = (rar?: 'R' | 'SR' | 'SSR') => GACHA.bonus[rar ?? 'R']
+export const RAR_MARK = { R: '', SR: ' ★', SSR: ' 👑' }
+
 // Gym battles (rock-paper-scissors). A round's damage is base × the attacker's power × type ÷ the defender's bulk.
 export const GYM = {
   energy: 10,

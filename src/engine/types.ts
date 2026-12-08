@@ -25,6 +25,8 @@ export type Species = {
   evos: Evo[]
 }
 
+export type Rar = 'R' | 'SR' | 'SSR'
+
 export type Activity = { type: 'med' | 'walk' | 'run'; start: number; dur?: number }
 
 export type LogLine = { t: number; x: string }
@@ -60,6 +62,8 @@ export type Mon = {
   buff: number
   /** Away since `start`, for `hours`: at the boxing camp, or at work when `kind` says so. */
   camp: { start: number; hours: number; kind?: 'work' } | null
+  /** Rarity from a card pack: SR and SSR have better stats. None means R. */
+  rar?: 'SR' | 'SSR'
   /** The held item it wears, if any. */
   held?: string
   log: LogLine[]
@@ -94,6 +98,8 @@ export type Trainer = {
   black?: boolean
   /** Gyms: badges won (gyms are beaten in order), and the day a rematch last paid coins. */
   gym?: { badges: number; d: string }
+  /** Card packs: the day they were last counted, how many wait, packs since the last SR or better, and what the next one holds. */
+  gacha?: { d: string; packs: number; pity: number; next?: { sp: number; rar: Rar; shiny: boolean } }
   /** Counters and records for the statistics card. */
   stats?: Record<string, number>
 }

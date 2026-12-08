@@ -112,7 +112,7 @@ export function playerStats(m: Mon, bossId: number) {
   const atk = B.atkBase + Math.max(st.atk, st.spa) * B.atkPer
   const rate = (B.speBase + st.spe * B.spePer) * (m.held === 'quick-claw' ? T.HELD.claw : 1)
   const bulky = (st.hp + st.def + st.spd) / 3 >= B.bulkForHeart
-  const power = atk * (1 + (T.statLevel(m.str) - 1) * B.dmgPerStrLv) * (1 + m.lv * B.dmgPerLv) * (m.held === 'power-band' ? T.HELD.power : 1)
+  const power = atk * (1 + (T.statLevel(m.str) - 1) * B.dmgPerStrLv) * (1 + m.lv * B.dmgPerLv) * (m.held === 'power-band' ? T.HELD.power : 1) * T.rarBonus(m.rar)
   return {
     type: mine[0],
     mult,
