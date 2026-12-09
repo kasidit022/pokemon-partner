@@ -64,6 +64,8 @@ export type Mon = {
   camp: { start: number; hours: number; kind?: 'work' } | null
   /** Rarity from a card pack: SR and SSR have better stats. None means R. */
   rar?: 'SR' | 'SSR'
+  /** The town job it works at, if any. */
+  job?: string
   /** The held item it wears, if any. */
   held?: string
   log: LogLine[]
@@ -100,8 +102,24 @@ export type Trainer = {
   gym?: { badges: number; d: string }
   /** Card packs: the day they were last counted, how many wait, packs since the last SR or better, and what the next one holds. */
   gacha?: { d: string; packs: number; pity: number; bonus?: string; next?: { sp: number; rar: Rar; shiny: boolean } }
+  /** The town: cleared plots, stock, what waits at each job site, tools, buildings and pokemon asking to move in. */
+  town?: Town
   /** Counters and records for the statistics card. */
   stats?: Record<string, number>
+}
+
+export type Res = 'wood' | 'stone' | 'brick'
+export type Placed = { id: string; x: number; y: number }
+export type Town = {
+  forest: number[]
+  quarry: number[]
+  stock: Record<Res, number>
+  buf: Record<string, number>
+  last: number
+  tools: { axe: number; pick: number }
+  built: Placed[]
+  visitors: { sp: number; why: string }[]
+  visitAt: number
 }
 
 export type Game = { v: 1; trainer: Trainer; mons: Mon[]; saved: number }

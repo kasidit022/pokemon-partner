@@ -17,7 +17,7 @@ export type CampError = 'active' | 'busy' | 'full' | 'coins' | null
 /** Why this partner cannot go away for `hours`, or null if it can. */
 export function campError(g: Game, m: Mon, hours: number, kind: AwayKind = 'camp'): CampError {
   if (m.id === g.trainer.active) return 'active'
-  if (m.camp || m.act) return 'busy'
+  if (m.camp || m.act || m.job) return 'busy'
   if (inCamp(g, kind).length >= cfg(kind).slots) return 'full'
   if (g.trainer.coins < campFee(hours, kind)) return 'coins'
   return null

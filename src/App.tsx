@@ -8,13 +8,16 @@ import Party from './screens/Party'
 import Dex from './screens/Dex'
 import Shop from './screens/Shop'
 import Me from './screens/Me'
+import Town from './screens/Town'
+import { townTick } from './actions'
 import Onboarding from './screens/Onboarding'
 import { Away, Evolve, Hatch, Wild } from './screens/Overlays'
 
-type Tab = 'home' | 'party' | 'dex' | 'shop' | 'me'
+type Tab = 'home' | 'party' | 'town' | 'dex' | 'shop' | 'me'
 const TABS: [Tab, string, JSX.Element][] = [
   ['home', 'หน้าหลัก', <path key="h" d="M4 11l8-7 8 7v9h-5v-6h-6v6H4z" />],
   ['party', 'ปาร์ตี้', <><circle key="a" cx="12" cy="12" r="8" fill="none" strokeWidth="2.2" /><path key="b" d="M4 12h16" fill="none" strokeWidth="2.2" /><circle key="c" cx="12" cy="12" r="2.6" /></>],
+  ['town', 'เมือง', <><path key="a" d="M3 21V10l5-4 5 4v11z" /><path key="b" d="M13 21v-8l4-3 4 3v8z" /></>],
   ['dex', 'โปเกเด็กซ์', <><rect key="a" x="5" y="3" width="14" height="18" rx="3" /><circle key="b" cx="12" cy="9" r="3" fill="var(--card)" /></>],
   ['shop', 'ร้านค้า', <path key="s" d="M4 9l2-5h12l2 5v2a3 3 0 0 1-5 1 3 3 0 0 1-6 0 3 3 0 0 1-5-1zM6 13v8h12v-8" />],
   ['me', 'เทรนเนอร์', <><circle key="a" cx="12" cy="8" r="4" /><path key="b" d="M4 21c1-5 15-5 16 0z" /></>],
@@ -67,7 +70,10 @@ export default function App() {
 
   // keep the world ticking
   useEffect(() => {
-    const tick = () => store.update((x) => E.tickAll(x))
+    const tick = () => {
+      store.update((x) => E.tickAll(x))
+      townTick()
+    }
     const t = setInterval(tick, 30000)
     const vis = () => {
       if (document.hidden) void store.flush()
@@ -107,6 +113,7 @@ export default function App() {
         </svg>
         {tab === 'home' && <Home onEvolve={() => setEvolveId(g.trainer.active)} onEvolveMon={setEvolveId} />}
         {tab === 'party' && <Party onEvolve={setEvolveId} goHome={() => setTab('home')} />}
+        {tab === 'town' && <Town />}
         {tab === 'dex' && <Dex />}
         {tab === 'shop' && <Shop onEvolve={setEvolveId} />}
         {tab === 'me' && <Me />}

@@ -9,6 +9,7 @@ import * as M from './engine/mini'
 import * as G from './engine/battle'
 import * as K from './engine/gacha'
 import * as RY from './engine/royale'
+import * as TW from './engine/town'
 import { item } from './engine/items'
 import { line, TYPE_FX, WISH } from './engine/lines'
 import { beep, chime } from './media'
@@ -601,4 +602,62 @@ export function punchResult(hits: number) {
   })
   maybeGiveEgg()
   return text
+}
+
+/* ---------- town ---------- */
+/** Lets time pass in the town; a toast when a pokemon asks to move in. */
+export function townTick() {
+  store.update((g) => {
+    if (!g.trainer.town) return
+    const before = g.trainer.town.visitors.length
+    TW.tickTown(g)
+    if (g.trainer.town.visitors.length > before) ui.toast('🏡 มีโปเกมอนอยากย้ายเข้าเมือง ไปดูที่แท็บเมือง')
+  })
+}
+const town = (f: (g: Game, t: NonNullable<Game['trainer']['town']>) => unknown) => {
+  let out: unknown
+  store.update((g) => {
+    const t = TW.ensureTown(g.trainer)
+    TW.tickTown(g)
+    out = f(g, t)
+  })
+  return out
+}
+export const townCollect = () => town((_, t) => TW.collect(t)) as TW.Cost
+export const townAuto = () => town((g) => TW.autoAssign(g)) as number
+export const townUnassignAll = () => town((g) => TW.workersOf(g).forEach(TW.unassign))
+export const townAssign = (monId: string, id: TW.JobId) => town((g) => g.mons.some((m) => m.id === monId && TW.assign(g, m, id))) as boolean
+export const townUnassign = (monId: string) => town((g) => g.mons.filter((m) => m.id === monId).forEach(TW.unassign))
+export const townUpgrade = (which: 'axe' | 'pick') => town((_, t) => TW.upgradeTool(t, which)) as boolean
+export const townPlace = (id: string, x: number, y: number) => town((_, t) => TW.place(t, id, x, y)) as boolean
+export const townMove = (i: number, x: number, y: number) => town((_, t) => TW.move(t, i, x, y)) as boolean
+export const townRemove = (i: number) => town((_, t) => TW.remove(t, i)) as boolean
+export const townVisitor = (i: number, accept: boolean) => town((g) => TW.answerVisitor(g, i, accept)) as Mon | null
+
+/** Why the active partner cannot clear a plot now, as a line it says; null if it can. */
+export function townCanClear(): string | null {
+  const m = active()
+  if (!m) return null
+  const why = E.canTrain(m)
+  return why ? line(why, m.bond) : null
+}
+/** A plot cleared by the active partner: it pays the energy, gets a little EXP and punch power. */
+export function townClear(zone: TW.Zone, i: number): TW.Cleared | null {
+  let out: TW.Cleared | null = null
+  store.update((g) => {
+    const m = E.activeMon(g)
+    E.tickMon(m)
+    const r = TW.clearPlot(g, zone, i)
+    if (!r) return
+    const K = T.TOWN
+    m.energy = E.clamp(m.energy - K.clearEnergy)
+    m.hunger = E.clamp(m.hunger - K.clearHunger)
+    m.mood = E.clamp(m.mood + 4)
+    train(g)
+    const ups = E.gainParty(g, m, { exp: 10 + i * 3, bond: 2, str: 3 })
+    E.log(m, `เคลียร์${zone === 'forest' ? 'ป่า' : 'เหมืองหิน'} แปลงที่ ${i + 1}`)
+    celebrateLevels(m, ups)
+    out = r
+  })
+  return out
 }

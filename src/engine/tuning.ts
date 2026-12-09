@@ -445,3 +445,67 @@ export const PACKS = {
   // battle royale: one more pack for every royaleKills kills
   royaleKills: 5,
 }
+
+// Town: clear the land by hand, then send partners to work it while real time passes, and build with what they bring in.
+export const TOWN = {
+  // clearing a plot: the active partner's energy and hunger, and the damage of one tap
+  clearEnergy: 8,
+  clearHunger: 4,
+  tapDmg: 10,
+  perStrLv: 0.1,
+  perLv: 0.02,
+  // a tap in the sweet spot of the ring
+  sweet: 3,
+  // the partner's own type fits the land (grass in the forest; rock, ground or fighting in the quarry)
+  typeFit: 1.3,
+  // tool damage by tool level 1..3
+  tool: [1, 1.6, 2.4],
+  // tool upgrades: cost of level 2 and level 3
+  toolCost: [
+    { wood: 30, stone: 30 },
+    { wood: 60, stone: 60, brick: 20 },
+  ] as Record<string, number>[],
+  plots: 9,
+  plotHp: 100,
+  plotHpPer: 60,
+  quarryHp: 1.5,
+  // tool level a plot needs, by plot number
+  plotTool: [1, 1, 1, 2, 2, 2, 3, 3, 3],
+  plotYield: 15,
+  plotYieldPer: 3,
+  // forest plots cleared before the quarry opens
+  quarryAfter: 3,
+  // something hidden under a cleared plot: chance, then the weights of what it is
+  findChance: 0.6,
+  finds: { res: 40, coins: 25, pack: 15, candy: 10, egg: 10 } as Record<string, number>,
+  findCoins: [50, 150],
+  // work: produce per worker per hour; level adds a little, SR/SSR cards their bonus
+  element: 20,
+  universal: 8,
+  normalBonus: 1.25,
+  perWorkerLv: 0.01,
+  // haulers speed up every job, waterers the logging; the kiln makes bricks out of 2 stone each
+  haul: 0.1,
+  water: 0.15,
+  kiln: 8,
+  kilnStone: 2,
+  // the kiln never takes the stone stock below this, so there is always some left to build with
+  kilnKeep: 50,
+  // what waits at a job site stops growing after this many hours: come back and collect
+  capHours: 12,
+  // workers live in houses: this many with no house at all
+  baseWorkers: 4,
+  // pokemon moving in: chance per hour for each habitat built, at most moveMax per hour, and pending at most
+  movePerHabitat: 0.15,
+  moveMax: 0.8,
+  movePending: 3,
+  grid: { w: 8, h: 10 },
+  ranks: [
+    [0, 'หมู่บ้าน'],
+    [50, 'ตำบล'],
+    [150, 'เมือง'],
+    [350, 'นคร'],
+    [700, 'อาณาจักร'],
+  ] as [number, string][],
+  plotScore: 5,
+}
