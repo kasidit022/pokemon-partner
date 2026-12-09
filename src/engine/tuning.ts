@@ -97,7 +97,7 @@ export const RUNNER = {
   // the field is full of coins, so several collected coins pay one real coin
   collectPerCoin: 5,
   coinValue: 1,
-  coinsPerDay: 150,
+  coinsPerDay: 2000,
   expPerMeter: 0.12,
   expMax: 60,
   staPerMeter: 0.03,
@@ -198,13 +198,13 @@ export const BOSS = {
   loseExp: 18,
   winCoins: 25,
   winCoinsPerRank: 3,
-  paidWinsPerDay: 5,
+  paidWinsPerDay: 50,
   str: 6,
   bond: 5,
   encounterChance: 0.35,
   // Arceus: turns up now and then instead of the boss, cannot be hurt and cannot be beaten.
   // The storm thickens with time and ends everything at endSec; what counts is how long the partner lasts.
-  arceus: { chance: 0.1, expPerSec: 6, expMaxSec: 60, candySec: 30, endSec: 60, dropEvery: 6, str: 4, bond: 3 },
+  arceus: { chance: 0.1, expPerSec: 6, expMaxSec: 60, candySec: 20, endSec: 60, dropEvery: 6, str: 4, bond: 3 },
 }
 
 // What a high level is good for besides damage in the boss fight: more coins (work, boss wins, the tap game)
@@ -216,11 +216,13 @@ export const LEVEL = { coins: 0.01, drop: 0.004 }
 export const HELD = { power: 1.15, heartHp: 1.2, hearts: 1, claw: 1.12, coin: 1.2, egg: 1.2 }
 export const levelCoins = (lv: number, held?: string) => (1 + lv * LEVEL.coins) * (held === 'amulet-coin' ? HELD.coin : 1)
 
-// Card packs: perDay free ones a day, stacking up to max. bonus multiplies damage (boss and battles) and battle HP.
+// Card packs: perDay free ones a day, stacking with no limit (max), and more sold in the shop at price each (ten for price10). bonus multiplies damage (boss and battles) and battle HP.
 // Every `pity`-th pack in a row without an SR or better is an SR. sell is the coins for a partner not kept.
 export const GACHA = {
   perDay: 5,
-  max: 10,
+  max: Infinity,
+  price: 100,
+  price10: 900,
   sr: 0.17,
   ssr: 0.03,
   pity: 5,
@@ -280,18 +282,18 @@ export const WORK = {
   hours: [1, 4, 8],
   slots: 3,
   feePerHour: 0,
-  coinsPerHour: 20,
+  coinsPerHour: 60,
   expPerHour: 150,
   hungerPerHour: 6,
-  itemChance: 0.5,
-  table: { sweet: 4, pokeball: 4, protein: 3, greatball: 2, 'rare-candy': 1, stone: 0.5 } as Record<string, number>,
+  itemChance: 0.8,
+  table: { sweet: 4, pokeball: 4, protein: 3, greatball: 2, 'rare-candy': 4, stone: 0.5 } as Record<string, number>,
   stones: ['fire-stone', 'water-stone', 'thunder-stone', 'leaf-stone', 'moon-stone', 'sun-stone'],
 }
 
 // Small games (memory cards, guess the shadow, fishing): cheap to play; their coins share one daily cap.
-export const MINI = { coinsPerDay: 120 }
+export const MINI = { coinsPerDay: 1500 }
 export const MEMORY = { energy: 4, hunger: 2, mood: 6, pairs: 8, seconds: 60, mindPerPair: 3, expPerPair: 3, coinsPerPair: 1, clearExp: 12, clearCoins: 4, secPerCoin: 6, bond: 3 }
-export const SHADOW = { energy: 3, hunger: 2, mood: 5, rounds: 10, seconds: 6, mind: 2, exp: 3, coins: 1, perfectCoins: 5, bond: 3, candyFrom: 9 }
+export const SHADOW = { energy: 3, hunger: 2, mood: 5, rounds: 10, seconds: 6, mind: 2, exp: 3, coins: 1, perfectCoins: 5, bond: 3, candyFrom: 8 }
 // Fishing: wait for the bite, strike within biteSec, then keep the fish inside the zone until the line is in.
 export const FISH = {
   energy: 5,
@@ -317,15 +319,15 @@ export const FISH = {
 // Rare candy: one level at once. Bought in the shop (price in items.ts), dropped by a beaten boss
 // (always by a legendary one), now and then by the small games, and always by a shadow quiz of SHADOW.candyFrom right or more.
 export const CANDY = {
-  bossChance: 0.25,
+  bossChance: 0.5,
   bossChancePerRank: 0.01,
-  memoryClear: 0.15,
+  memoryClear: 0.4,
   // share of the item catches in fishing that are a candy
-  fish: 0.2,
+  fish: 0.4,
 }
 
 // Tap game: partners pop out of the nine holes; tap them before they duck. A Voltorb costs points and time.
-export const WHACK = { energy: 4, hunger: 2, mood: 6, seconds: 30, showSec: [1.1, 0.55], gapSec: [0.55, 0.25], bombChance: 0.18, bombSec: 3, hitsPerCoin: 2, exp: 1, str: 1, bond: 3, bondFrom: 8, candyFrom: 28, candyChance: 0.3 }
+export const WHACK = { energy: 4, hunger: 2, mood: 6, seconds: 30, showSec: [1.1, 0.55], gapSec: [0.55, 0.25], bombChance: 0.18, bombSec: 3, hitsPerCoin: 2, exp: 1, str: 1, bond: 3, bondFrom: 8, candyFrom: 22, candyChance: 0.6 }
 
 // Black Pikachu: a one-off special partner, outside the dex. It is Pikachu's sprite recoloured, with its own stats,
 // given once for a win over a boss when boss level `rank` + 1 (or a higher one) is already open.
@@ -338,3 +340,108 @@ export const FEED = { exp: 2, bond: 2 }
 export const expToNext = (lv: number) => 10 + lv * lv * 2
 export const statLevel = (x: number) => Math.floor(Math.sqrt(x / 10)) + 1
 export const adoptLevel = (depth: number) => [5, 22, 36][depth] ?? 5
+
+// Battle royale: the partner drops into an arena with rival partners; the safe zone shrinks in stages and the last one standing wins.
+// Every kill, crate and level-up inside a match makes the partner stronger for that match only. Rewards have no daily cap.
+export const ROYALE = {
+  energy: 15,
+  hunger: 8,
+  mood: 10,
+  modes: {
+    // size: arena side in px; stages: [wait seconds, shrink seconds, radius after it as a share of the start radius]
+    normal: { name: 'ปกติ', rivals: 29, size: 2800, crates: 120, place: 1, stages: [[60, 40, 0.6], [50, 35, 0.4], [45, 30, 0.25], [35, 25, 0.14], [25, 20, 0.06], [15, 15, 0]] },
+    long: { name: 'มาราธอน', rivals: 59, size: 4000, crates: 260, place: 2, stages: [[90, 50, 0.7], [80, 45, 0.5], [70, 40, 0.35], [60, 35, 0.23], [50, 30, 0.14], [40, 25, 0.07], [30, 20, 0.03], [20, 15, 0]] },
+  } as Record<'normal' | 'long', { name: string; rivals: number; size: number; crates: number; place: number; stages: [number, number, number][] }>,
+  // the zone's damage per second, as a share of max HP, stage by stage (the last value repeats)
+  zoneDps: [0.03, 0.05, 0.08, 0.12, 0.18, 0.25, 0.35, 0.5],
+  // fighters: HP, damage, rate of fire, speed from the species' stats and level
+  hp: 100,
+  hpPerBulk: 0.6,
+  hpPerLv: 3,
+  dmg: 7,
+  dmgPerAtk: 0.045,
+  dmgPerLv: 0.15,
+  fireEvery: 0.55,
+  spePer: 1 / 220,
+  speed: 120,
+  speedPerSpe: 0.35,
+  range: 230,
+  shotSpeed: 420,
+  // rivals hurt each other for only this share of the damage, so the field thins out with the zone, not all at once
+  rivalVsRival: 0.12,
+  // share of rivals that go after other rivals; the rest only fight the partner, or back when hit
+  wildShare: 0.15,
+  // the partner's own edge, on top of its training: str adds damage, sta adds HP
+  heroHp: 1.5,
+  heroDmg: 1.15,
+  // rivals still standing grow this much stronger each time the zone closes in
+  rivalPerStage: 0.15,
+  perStrLv: 0.05,
+  perStaLv: 0.05,
+  regenAfter: 4,
+  regen: 0.03,
+  // rivals' levels around the partner's
+  rivalLv: [0.7, 1.15],
+  // in-match levels: the EXP needed is xpBase + lv × xpPerLv
+  xpBase: 10,
+  xpPerLv: 7,
+  xpKill: 10,
+  xpCrate: 4,
+  // what a crate or a fallen rival drops
+  crateHp: 30,
+  heal: 0.35,
+  coinBag: [5, 15],
+  candyCrate: 0.04,
+  candyKill: 0.05,
+  // rewards
+  expBase: 30,
+  expKill: 12,
+  expPerSec: 0.3,
+  expMaxSec: 900,
+  coinsKill: 20,
+  // placement bonus: [best place, coins, candies, card packs], the first that fits, times the mode's `place`
+  placing: [
+    [1, 600, 5, 3],
+    [3, 250, 2, 1],
+    [10, 100, 1, 0],
+    [Infinity, 20, 0, 0],
+  ] as [number, number, number, number][],
+  killsPerCandy: 4,
+  str: 6,
+  sta: 6,
+  bond: 6,
+}
+
+// Free card packs handed out around the app, on top of the daily ones and the shop.
+export const PACKS = {
+  // the first training of the day
+  daily: 2,
+  // meditation of medMin minutes or more
+  medMin: 5,
+  // walking or running: one per walkPer minutes, walkMax at most
+  walkPer: 15,
+  walkMax: 4,
+  // chance after a punching-bag round
+  punch: 0.3,
+  // coin run: one from runnerFrom metres, one more every runnerPer metres, runnerMax at most
+  runnerFrom: 300,
+  runnerPer: 1000,
+  runnerMax: 3,
+  boss: 1,
+  bossLegend: 2,
+  arceusSec: 20,
+  gymFirst: 3,
+  gymRematch: 1,
+  memoryClear: 1,
+  shadowFrom: 8,
+  fish: 0.25,
+  whackFrom: 22,
+  // real workout, by tier
+  workout: [1, 1, 2, 3],
+  // boxing camp and work: one per campPer full hours away
+  campPer: 4,
+  egg: 2,
+  wish: 0.15,
+  // battle royale: one more pack for every royaleKills kills
+  royaleKills: 5,
+}

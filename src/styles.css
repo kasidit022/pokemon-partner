@@ -436,3 +436,38 @@ h4 { margin: 12px 0 8px; font-size: 16px; font-weight: 600; }
 .away li span { color: var(--mut); }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* shop: buy one or ten */
+.buys { display: flex; gap: 6px; flex-shrink: 0; }
+/* card packs: many opened at once */
+.bulkbox { margin: 4px 0 10px; text-align: center; }
+.bulkbox label { font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
+.pullgrid { width: 100%; align-self: stretch; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin: 8px 0 14px; max-height: 52vh; overflow-y: auto; }
+.pull { background: var(--card); border: 2px solid var(--line, #ddd); border-radius: 12px; padding: 6px 4px; text-align: center; display: flex; flex-direction: column; align-items: center; }
+.pull img { width: 64px; height: 64px; object-fit: contain; }
+.pull b { font-size: 12px; }
+.pull small { font-size: 11px; opacity: .8; }
+.pull.sr { border-color: #b9c6d8; box-shadow: 0 0 10px #dfe8f5aa; }
+.pull.ssr { border-color: #f0b90b; box-shadow: 0 0 14px #ffcf40cc; }
+.pull.sold { opacity: .5; }
+/* battle royale */
+.royalefield { position: relative; touch-action: none; user-select: none; -webkit-user-select: none; }
+.upchoice { position: absolute; inset: 0; background: rgba(10, 0, 30, .6); display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 10px; padding: 20px; }
+.upchoice > b { color: #fff; font-size: 20px; text-shadow: 0 2px 4px #000; }
+.upchoice .btn { width: 100%; max-width: 300px; display: flex; flex-direction: column; align-items: center; }
+.upchoice .btn small { font-weight: 400; font-size: 12px; opacity: .85; }
+.royalehero { display: flex; gap: 12px; align-items: center; background: var(--card); border-radius: 14px; padding: 8px 12px; margin-bottom: 10px; }
+.royalehero img { width: 72px; height: 72px; object-fit: contain; }
+.royalehero small { display: block; font-size: 12px; opacity: .8; }
+.royale .btnpair .btn { line-height: 1.25; }
+/* toasts over every screen (free card packs) */
+.toasts { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 100; display: flex; flex-direction: column; gap: 6px; pointer-events: none; width: max-content; max-width: 92vw; }
+.toast { background: #2b1f00; color: #ffd75e; border: 2px solid #f0b90b; border-radius: 14px; padding: 8px 14px; font-weight: 600; font-size: 14px; box-shadow: 0 4px 16px #0008; animation: toastin .3s ease-out; text-align: center; }
+@keyframes toastin { from { transform: translateY(-14px); opacity: 0; } }
+/* language switch */
+.langsw { display: inline-flex; border: 2px solid var(--line, #444); border-radius: 12px; overflow: hidden; }
+.langsw button { border: 0; background: none; color: inherit; padding: 6px 14px; font-weight: 600; min-height: 36px; }
+.langsw button.on { background: var(--red, #e5484d); color: #fff; }
+.langrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0 10px; }
+.langrow small { display: block; font-size: 12px; opacity: .7; }
+.langtop { display: flex; justify-content: flex-end; }

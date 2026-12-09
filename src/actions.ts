@@ -8,10 +8,20 @@ import * as B from './engine/boss'
 import * as M from './engine/mini'
 import * as G from './engine/battle'
 import * as K from './engine/gacha'
+import * as RY from './engine/royale'
 import { item } from './engine/items'
 import { line, TYPE_FX, WISH } from './engine/lines'
 import { beep, chime } from './media'
 import type { Game, Mon, WishKind } from './engine/types'
+
+// packs handed out anywhere show up as a toast on top of everything
+K.onPacks((n, why) => ui.toast(`🎴 ได้ซองการ์ด +${n} · ${why}`))
+const pk = (g: Game, n: number, why: string) => K.addPacks(g.trainer, n, why)
+/** Counts the day as trained, with the first-training-of-the-day packs. */
+function train(g: Game) {
+  E.trained(g.trainer)
+  K.dailyPacks(g.trainer)
+}
 
 const active = () => {
   const g = store.get()
@@ -39,6 +49,7 @@ function wishBonus(g: Game, m: Mon, k: WishKind) {
   const B = T.PLAY.wish
   m.mood = E.clamp(m.mood + B.mood)
   g.trainer.coins += B.coins
+  if (Math.random() < T.PACKS.wish) pk(g, 1, 'ทำตามที่คู่หูขอ')
   setTimeout(() => {
     ui.say(`${line('wishDone', m.bond)} (สนิท +${B.bond} · เหรียญ +${B.coins})`)
     ui.fx('★', '#ffc93c', 5)
@@ -311,10 +322,11 @@ export function finishActivity(): string | null {
       const M = T.MED
       m.mood = E.clamp(m.mood + min * M.mood)
       m.energy = E.clamp(m.energy + min * M.energy)
-      E.trained(g.trainer)
+      train(g)
       g.trainer.coins += min * M.coins
       const ups = E.gainParty(g, m, { exp: min * M.exp, bond: min * M.bond + (full ? M.finishBond : 0), mind: min * M.mind })
       E.log(m, `นั่งสมาธิ ${min} นาที${full ? '' : ' (หยุดก่อน)'}`)
+      if (min >= T.PACKS.medMin) pk(g, 1, 'นั่งสมาธิ')
       summary = `จิตใจ +${min * M.mind} · EXP +${min * M.exp} · สนิท +${min * M.bond + (full ? M.finishBond : 0)} · เหรียญ +${min * M.coins}`
       ui.say(line('medDone', m.bond))
       ui.fx('✦', '#b49cff', 5)
@@ -332,10 +344,11 @@ export function finishActivity(): string | null {
       m.energy = E.clamp(m.energy - min * W.energy)
       m.hunger = E.clamp(m.hunger - min * W.hunger)
       m.mood = E.clamp(m.mood + min * W.mood)
-      E.trained(g.trainer)
+      train(g)
       g.trainer.coins += min * W.coins
       const ups = E.gainParty(g, m, { exp: min * W.exp, bond: min * W.bond, sta: min * W.sta, str: min * W.str })
       E.log(m, `${run ? 'วิ่ง' : 'เดิน'} ${min} นาที`)
+      pk(g, Math.min(T.PACKS.walkMax, Math.floor(min / T.PACKS.walkPer)), run ? 'วิ่งด้วยกัน' : 'เดินด้วยกัน')
       const wild = E.rollEncounters(min)
       for (const w of wild) E.seen(g.trainer, w)
       g.trainer.wild.push(...wild)
@@ -365,9 +378,10 @@ export function claimWorkout(w: W.Workout, hash: string): { reward: W.Reward } |
     const m = E.activeMon(g)
     E.tickMon(m)
     W.applyClaim(g, w, hash, reward)
-    E.trained(g.trainer)
+    train(g)
     m.mood = E.clamp(m.mood + 10)
     const ups = E.gainParty(g, m, { exp: reward.exp, bond: reward.bond, sta: reward.sta, str: reward.str })
+    pk(g, T.PACKS.workout[reward.tier] ?? 1, 'ออกกำลังกายจริง')
     E.log(m, `ออกกำลังกายจริง ${w.min} นาที · ${w.kcal} kcal (${T.FIT.tiers[reward.tier].name})`)
     ui.say(line('walkDone', m.bond))
     if (!m.sleeping && !m.act) ui.anim('hop', 1100)
@@ -393,6 +407,8 @@ export function runnerResult(collected: number, meters: number): R.RunReward | n
     const w = meters >= T.RUNNER.minMeters ? wishBonus(g, m, 'game') : { exp: 0, bond: 0 }
     const ups = E.gainParty(g, m, { exp: r.exp + w.exp, bond: r.bond + w.bond, sta: r.sta })
     E.log(m, `มินิเกมวิ่ง ${Math.floor(meters)} ม. · เก็บ ${collected} เหรียญ`)
+    const P = T.PACKS
+    if (meters >= P.runnerFrom) pk(g, Math.min(P.runnerMax, 1 + Math.floor(meters / P.runnerPer)), 'วิ่งเก็บเหรียญ')
     celebrateLevels(m, ups)
     out = r
   })
@@ -415,6 +431,8 @@ export function bossResult(win: boolean, progress: number, bossSp: number, rank?
     m.hunger = E.clamp(m.hunger - T.BOSS.hunger * cost)
     m.mood = E.clamp(m.mood + (win ? T.BOSS.mood : 2))
     if (!arc) E.seen(g.trainer, bossSp)
+    if (arc && sec >= T.PACKS.arceusSec) pk(g, 1, 'รอดจาก Arceus')
+    else if (win) pk(g, E.sp(bossSp).legend ? T.PACKS.bossLegend : T.PACKS.boss, 'ชนะบอส')
     const ups = E.gainParty(g, m, { exp: r.exp, bond: r.bond, str: r.str })
     E.log(m, arc ? `เจอ Arceus รอดได้ ${Math.floor(sec)} วินาที` : `${win ? 'ชนะ' : 'แพ้'}บอส ${E.sp(bossSp).en} ระดับ ${r.rank + 1}`)
     celebrateLevels(m, ups)
@@ -440,6 +458,11 @@ export function miniResult<R extends M.MiniReward & { str?: number }>(kind: 'mem
     if (kind === 'whack' && score !== undefined) E.statMax(g.trainer, 'whackBest', score)
     if (kind === 'memory' && (r as { clear?: boolean }).clear) E.stat(g.trainer, 'memoryClear')
     if (kind === 'fish' && got) E.stat(g.trainer, 'fishLanded')
+    const P = T.PACKS
+    if (kind === 'memory' && (r as { clear?: boolean }).clear) pk(g, P.memoryClear, 'เปิดการ์ดครบ')
+    if (kind === 'shadow' && (score ?? 0) >= P.shadowFrom) pk(g, 1, 'ทายเงาเก่งมาก')
+    if (kind === 'whack' && (score ?? 0) >= P.whackFrom) pk(g, 1, 'ตีให้ทันเก่งมาก')
+    if (kind === 'fish' && got && Math.random() < P.fish) pk(g, 1, 'ตกปลา')
     if (got?.kind === 'item') g.trainer.inv[got.id] = (g.trainer.inv[got.id] ?? 0) + 1
     if (r.item) g.trainer.inv[r.item] = (g.trainer.inv[r.item] ?? 0) + 1
     m.energy = E.clamp(m.energy - C.energy)
@@ -481,9 +504,10 @@ export function gymResult(i: number, win: boolean): G.GymReward | null {
     m.energy = E.clamp(m.energy - T.GYM.energy)
     m.hunger = E.clamp(m.hunger - T.GYM.hunger)
     m.mood = E.clamp(m.mood + (win ? T.GYM.mood : 2))
-    E.trained(g.trainer)
+    train(g)
     const ups = E.gainParty(g, m, { exp: r.exp, bond: win ? T.GYM.bond : 1, str: win ? T.GYM.str : 0 })
     E.log(m, `${win ? 'ชนะ' : 'แพ้'}${G.GYMS[i].name}${r.first ? ' ได้เข็มกลัด!' : ''}`)
+    if (win) pk(g, r.first ? T.PACKS.gymFirst : T.PACKS.gymRematch, r.first ? 'ได้เข็มกลัดยิม' : 'ชนะยิม')
     celebrateLevels(m, ups)
     out = r
   })
@@ -499,6 +523,42 @@ export function gachaPeek(): ReturnType<typeof K.nextPack> {
 /** Opens the pack shown: keep the partner, or swap it for coins. */
 export function gachaTake(keep: boolean) {
   store.update((g) => void K.takePack(g, keep))
+}
+
+/** Pays out a finished battle royale match. */
+export function royaleResult(mode: RY.RoyaleMode, place: number, kills: number, sec: number, found: { coins: number; candy: number }): RY.RoyaleReward | null {
+  let out: RY.RoyaleReward | null = null
+  store.update((g) => {
+    const m = E.activeMon(g)
+    E.tickMon(m)
+    const r = RY.royaleReward(mode, place, kills, sec, found, m.lv, m.held)
+    RY.applyRoyale(g.trainer, r)
+    const C = T.ROYALE
+    const cost = sec >= 10 ? 1 : 0
+    m.energy = E.clamp(m.energy - C.energy * cost)
+    m.hunger = E.clamp(m.hunger - C.hunger * cost)
+    m.mood = E.clamp(m.mood + (place === 1 ? C.mood : 3) * cost)
+    if (cost) train(g)
+    const w = cost ? wishBonus(g, m, 'game') : { exp: 0, bond: 0 }
+    const ups = E.gainParty(g, m, { exp: r.exp + w.exp, bond: r.bond + w.bond, str: r.str, sta: r.sta })
+    E.log(m, `แบทเทิลรอยัล${C.modes[mode].name} อันดับ ${place}/${r.of} · ล้ม ${kills} ตัว`)
+    celebrateLevels(m, ups)
+    out = r
+  })
+  return out
+}
+
+/** Buys card packs in the shop. */
+export function buyPacks(n: 1 | 10) {
+  let ok = false
+  store.update((g) => void (ok = K.buyPacks(g.trainer, n)))
+  return ok
+}
+/** Opens many packs in one go. */
+export function gachaMany(n: number, sellR: boolean) {
+  let out: K.Pulled[] = []
+  store.update((g) => void (out = K.openMany(g, n, sellR)))
+  return out
 }
 
 /** Puts a held item on a partner, or takes it off with ''. */
@@ -527,13 +587,14 @@ export function punchResult(hits: number) {
     m.energy = E.clamp(m.energy - P.energy)
     m.hunger = E.clamp(m.hunger - P.hunger)
     m.mood = E.clamp(m.mood + P.mood)
-    E.trained(g.trainer)
+    train(g)
     const str = Math.round(hits * P.strPerHit * k)
     const exp = Math.round(hits * P.expPerHit) + P.expBase
     const coins = Math.floor(hits / P.hitsPerCoin)
     g.trainer.coins += coins
     const ups = E.gainParty(g, m, { exp, bond: P.bond, str })
     E.log(m, `ชกกระสอบ ${hits} หมัด`)
+    if (hits > 0 && Math.random() < T.PACKS.punch) pk(g, 1, 'ชกกระสอบ')
     text = `พลังหมัด +${str} · EXP +${exp} · เหรียญ +${coins}`
     ui.say(line('punchDone', m.bond))
     celebrateLevels(m, ups)

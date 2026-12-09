@@ -99,7 +99,7 @@ export type Trainer = {
   /** Gyms: badges won (gyms are beaten in order), and the day a rematch last paid coins. */
   gym?: { badges: number; d: string }
   /** Card packs: the day they were last counted, how many wait, packs since the last SR or better, and what the next one holds. */
-  gacha?: { d: string; packs: number; pity: number; next?: { sp: number; rar: Rar; shiny: boolean } }
+  gacha?: { d: string; packs: number; pity: number; bonus?: string; next?: { sp: number; rar: Rar; shiny: boolean } }
   /** Counters and records for the statistics card. */
   stats?: Record<string, number>
 }

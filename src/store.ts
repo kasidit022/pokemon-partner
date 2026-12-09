@@ -121,6 +121,7 @@ export type UiEvent =
   | { type: 'say'; text: string }
   | { type: 'anim'; name: string; ms: number }
   | { type: 'fx'; glyph?: string; color?: string; n?: number }
+  | { type: 'toast'; text: string }
 const uiSubs = new Set<(e: UiEvent) => void>()
 export const ui = {
   on(f: (e: UiEvent) => void) {
@@ -132,4 +133,5 @@ export const ui = {
   say: (text: string) => uiSubs.forEach((f) => f({ type: 'say', text })),
   anim: (name: string, ms = 1000) => uiSubs.forEach((f) => f({ type: 'anim', name, ms })),
   fx: (glyph?: string, color?: string, n = 3) => uiSubs.forEach((f) => f({ type: 'fx', glyph, color, n })),
+  toast: (text: string) => uiSubs.forEach((f) => f({ type: 'toast', text })),
 }

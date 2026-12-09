@@ -20,6 +20,30 @@ const TABS: [Tab, string, JSX.Element][] = [
   ['me', 'เทรนเนอร์', <><circle key="a" cx="12" cy="8" r="4" /><path key="b" d="M4 21c1-5 15-5 16 0z" /></>],
 ]
 
+/** Short notes on top of every screen, such as free card packs. */
+function Toasts() {
+  const [list, setList] = useState<{ id: number; text: string }[]>([])
+  useEffect(
+    () =>
+      ui.on((e) => {
+        if (e.type !== 'toast') return
+        const id = Math.random()
+        setList((l) => [...l.slice(-2), { id, text: e.text }])
+        setTimeout(() => setList((l) => l.filter((x) => x.id !== id)), 3500)
+      }),
+    [],
+  )
+  return (
+    <div className="toasts" aria-live="polite">
+      {list.map((t) => (
+        <div key={t.id} className="toast">
+          {t.text}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export default function App() {
   const g = useGame()
   const [tab, setTab] = useState<Tab>('home')
@@ -100,6 +124,7 @@ export default function App() {
       {away > 0 && <Away hours={away} onClose={() => setAway(0)} />}
       <Evolve monId={evolveId} onDone={() => setEvolveId(null)} />
       {g.trainer.wild.length ? <Wild /> : <Hatch />}
+      <Toasts />
       {needRefresh && (
         <button className="update" onClick={() => updateServiceWorker(true)}>
           มีเวอร์ชันใหม่ — แตะเพื่ออัปเดต

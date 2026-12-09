@@ -1,3 +1,4 @@
+import { lang, setLang } from '../i18n'
 import { useEffect, useState, type ReactNode } from 'react'
 import { animUrl, isBlack, stillUrl, thumbUrl } from '../media'
 import { BOND_TIERS } from '../engine/tuning'
@@ -125,4 +126,17 @@ export function useNow(intervalMs: number, on = true) {
     return () => clearInterval(t)
   }, [intervalMs, on])
   return now
+}
+
+/** TH / EN switch. The labels are not Thai, so they stay as they are in both languages. */
+export function LangSwitch() {
+  return (
+    <span className="langsw" role="group" aria-label="Language">
+      {(['th', 'en'] as const).map((l) => (
+        <button key={l} className={lang === l ? 'on' : ''} aria-pressed={lang === l} onClick={() => setLang(l)}>
+          {l === 'th' ? 'TH' : 'EN'}
+        </button>
+      ))}
+    </span>
+  )
 }

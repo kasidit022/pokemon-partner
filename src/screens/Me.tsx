@@ -7,7 +7,7 @@ import { clearSprites, downloadAll } from '../media'
 import Farm from './Farm'
 import * as Camp from '../engine/camp'
 import * as T from '../engine/tuning'
-import { mmss, Sheet, Thumb, useNow } from '../components/common'
+import { LangSwitch, mmss, Sheet, Thumb, useNow } from '../components/common'
 import { itemName } from '../engine/items'
 import { chime } from '../media'
 
@@ -101,6 +101,8 @@ export default function Me() {
               ['จับคู่การ์ด เปิดครบ', `${st.memoryClear ?? 0} ครั้ง`],
               ['ตกปลา ตกได้', `${st.fishLanded ?? 0} ครั้ง`],
               ['แรร์แคนดี้ที่ใช้', `${st.candy ?? 0} เม็ด`],
+              ['แบทเทิลรอยัล เล่น · ชนะ · อันดับดีสุด', `${st.royale ?? 0} · ${st.royaleWins ?? 0} · ${st.royaleBest ? '#' + st.royaleBest : '-'}`],
+              ['แบทเทิลรอยัล ล้มรวม · มากสุดต่อเกม', `${st.royaleKills ?? 0} · ${st.royaleMostKills ?? 0}`],
               ['ซองที่เปิด · SR · SSR', `${st.packs ?? 0} · ${st.packSR ?? 0} · ${st.packSSR ?? 0}`],
               ['Pikachu สีดำ', t.black ? 'ได้แล้ว' : 'ยังไม่ได้'],
             ] as [string, string][]
@@ -116,6 +118,13 @@ export default function Me() {
 
       <h2 className="title">ตั้งค่า</h2>
       <section className="card">
+        <div className="langrow">
+          <span>
+            ภาษา · Language
+            <small>ไทย / English</small>
+          </span>
+          <LangSwitch />
+        </div>
         <label className="check">
           <input type="checkbox" checked={t.free} onChange={(e) => store.update((gg) => void (gg.trainer.free = e.target.checked))} />
           <span>

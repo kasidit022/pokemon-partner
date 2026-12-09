@@ -2,6 +2,7 @@
 // The boxing camp trains them (EXP, punch power, stamina); work pays coins, some EXP and random items. Pure rules, no React.
 import type { Game, Mon } from './types'
 import * as T from './tuning'
+import { addPacks } from './gacha'
 import { clamp, gain, log } from './engine'
 
 export type AwayKind = 'camp' | 'work'
@@ -83,6 +84,7 @@ export function collectCamp(m: Mon, now = Date.now(), g?: Game, rnd = Math.rando
   const items = r.kind === 'work' && g ? workItems(r.hours, rnd, m.lv) : []
   const ups = gain(m, { exp: r.exp, str: r.str, sta: r.sta })
   if (g) {
+    addPacks(g.trainer, Math.floor(r.hours / T.PACKS.campPer), r.kind === 'work' ? 'กลับจากทำงาน' : 'กลับจากค่ายมวย', now)
     g.trainer.coins += r.coins
     for (const id of items) g.trainer.inv[id] = (g.trainer.inv[id] ?? 0) + 1
   }

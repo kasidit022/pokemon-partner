@@ -4,6 +4,9 @@ import { ITEMS } from '../engine/items'
 import { Coin } from '../components/common'
 import { chime } from '../media'
 import BagSheet from './Bag'
+import * as T from '../engine/tuning'
+import { packsNow } from '../engine/gacha'
+import * as A from '../actions'
 
 const GROUPS: [string, string][] = [
   ['food', 'อาหาร'],
@@ -18,14 +21,19 @@ export default function Shop({ onEvolve }: { onEvolve: (monId: string) => void }
   const [msg, setMsg] = useState('')
   const [bag, setBag] = useState(false)
   const t = g.trainer
-  const buy = (id: string, price: number, name: string) => {
-    if (t.coins < price) return setMsg('เหรียญไม่พอ ไปซ้อมกับคู่หูเพื่อหาเหรียญเพิ่มนะ')
+  const buy = (id: string, price: number, name: string, n = 1) => {
+    if (t.coins < price * n) return setMsg('เหรียญไม่พอ ไปซ้อมกับคู่หูเพื่อหาเหรียญเพิ่มนะ')
     store.update((gg) => {
-      gg.trainer.coins -= price
-      gg.trainer.inv[id] = (gg.trainer.inv[id] ?? 0) + 1
+      gg.trainer.coins -= price * n
+      gg.trainer.inv[id] = (gg.trainer.inv[id] ?? 0) + n
     })
     chime([784, 1046], 70, 'square')
-    setMsg(`ซื้อ${name}แล้ว`)
+    setMsg(`ซื้อ${name} ×${n} แล้ว`)
+  }
+  const packs = (n: 1 | 10) => {
+    if (!A.buyPacks(n)) return setMsg('เหรียญไม่พอ ไปซ้อมกับคู่หูเพื่อหาเหรียญเพิ่มนะ')
+    chime([659, 880, 1175], 70, 'square')
+    setMsg(`ซื้อซองการ์ด ${n} ซองแล้ว · ไปเปิดได้ที่หน้าหลัก`)
   }
   return (
     <div className="page">
@@ -37,6 +45,23 @@ export default function Shop({ onEvolve }: { onEvolve: (monId: string) => void }
         เปิดกระเป๋าเพื่อใช้ของที่ซื้อ
       </button>
       {msg && <p className="toastline">{msg}</p>}
+      <section className="card shop">
+        <h4>ซองการ์ด</h4>
+        <div className="shoprow">
+          <div>
+            <b>ซองการ์ดคู่หู</b> <span className="sub">มี {packsNow(t)} ซอง</span>
+            <small>ซองละ 1 ใบ ลุ้น R · SR ★ · SSR 👑 · ซื้อสะสมได้ไม่จำกัด</small>
+          </div>
+          <span className="buys">
+            <button className="buy" disabled={t.coins < T.GACHA.price} onClick={() => packs(1)}>
+              {T.GACHA.price}
+            </button>
+            <button className="buy" disabled={t.coins < T.GACHA.price10} onClick={() => packs(10)}>
+              ×10 · {T.GACHA.price10}
+            </button>
+          </span>
+        </div>
+      </section>
       {GROUPS.map(([gid, label]) => (
         <section key={gid} className="card shop">
           <h4>{label}</h4>
@@ -46,9 +71,14 @@ export default function Shop({ onEvolve }: { onEvolve: (monId: string) => void }
                 <b>{i.name}</b> <span className="sub">มี {t.inv[i.id] ?? 0}</span>
                 <small>{i.desc}</small>
               </div>
-              <button className="buy" disabled={t.coins < i.price} onClick={() => buy(i.id, i.price, i.name)}>
-                {i.price}
-              </button>
+              <span className="buys">
+                <button className="buy" disabled={t.coins < i.price} onClick={() => buy(i.id, i.price, i.name)}>
+                  {i.price}
+                </button>
+                <button className="buy" disabled={t.coins < i.price * 10} onClick={() => buy(i.id, i.price, i.name, 10)}>
+                  ×10
+                </button>
+              </span>
             </div>
           ))}
         </section>

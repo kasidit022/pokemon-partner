@@ -18,6 +18,8 @@ export default function Gacha({ open, onClose }: { open: boolean; onClose: () =>
   const [stage, setStage] = useState<Stage>('pack')
   const [tear, setTear] = useState(0) // 0..1: how far the top is torn
   const [msg, setMsg] = useState('')
+  const [many, setMany] = useState<ReturnType<typeof A.gachaMany> | null>(null)
+  const [sellR, setSellR] = useState(true)
   const drag = useRef<{ x0: number; w: number } | null>(null)
   const left = K.packsNow(g.trainer)
 
@@ -80,6 +82,18 @@ export default function Gacha({ open, onClose }: { open: boolean; onClose: () =>
     next()
   }
 
+  const bulk = (n: number) => {
+    const got = A.gachaMany(n, sellR)
+    if (!got.length) return
+    const best = got.some((p) => p.rar === 'SSR') ? 'SSR' : got.some((p) => p.rar === 'SR') ? 'SR' : 'R'
+    if (best === 'SSR') chime([523, 659, 784, 1046, 1319, 1568], 90)
+    else if (best === 'SR') chime([659, 880, 1175], 90)
+    else chime([523, 659], 80, 'sine')
+    setMany(got)
+    setMsg('')
+    next()
+  }
+
   if (!open) return null
   const s = pack ? E.sp(pack.sp) : null
   const have = pack ? g.mons.filter((m) => m.sp === pack.sp) : []
@@ -98,11 +112,49 @@ export default function Gacha({ open, onClose }: { open: boolean; onClose: () =>
       </div>
       <div className="runpanel gacha">
         {msg && <p className="toastline">{msg}</p>}
-        {!pack && (
+        {many && (
+          <>
+            <p className="result">
+              เปิด {many.length} ซอง · เก็บ {many.filter((p) => p.kept).length} ตัว · ได้ <Coin n={many.reduce((a, p) => a + p.coins, 0)} />
+            </p>
+            <div className="pullgrid">
+              {many.map((p, i) => (
+                <div key={i} className={'pull' + (p.rar === 'SSR' ? ' ssr' : p.rar === 'SR' ? ' sr' : '') + (p.kept ? '' : ' sold')}>
+                  <Sprite id={p.sp} shiny={p.shiny} />
+                  <b>{E.sp(p.sp).en}</b>
+                  <small>
+                    {RAR_TH[p.rar]}
+                    {p.shiny ? ' ✦' : ''}
+                    {p.kept ? '' : ` · ขาย ${p.coins}`}
+                  </small>
+                </div>
+              ))}
+            </div>
+            <button className="btn red" onClick={() => setMany(null)}>
+              ตกลง
+            </button>
+          </>
+        )}
+        {!many && left > 1 && pack && stage === 'pack' && (
+          <div className="bulkbox">
+            <label>
+              <input type="checkbox" checked={sellR} onChange={(e) => setSellR(e.target.checked)} /> ขายใบ R อัตโนมัติ (เก็บแค่ SR / SSR)
+            </label>
+            <div className="btnpair">
+              <button className="btn" onClick={() => bulk(10)}>
+                เปิดรวด 10
+              </button>
+              <button className="btn" onClick={() => bulk(left)}>
+                เปิดทั้งหมด ({left})
+              </button>
+            </div>
+          </div>
+        )}
+        {!many && !pack && (
           <>
             <p className="result">ซองหมดแล้ว</p>
             <p className="hint center">
-              ได้ซองฟรีวันละ {T.GACHA.perDay} ซอง ไม่ได้เปิดก็สะสมไว้ได้สูงสุด {T.GACHA.max} ซอง · โอกาส SSR {T.GACHA.ssr * 100}% · SR {T.GACHA.sr * 100}% · ทุก {T.GACHA.pity} ซองได้ SR ขึ้นไปอย่างน้อย 1 ใบ
+              ได้ซองฟรีวันละ {T.GACHA.perDay} ซอง ไม่ได้เปิดก็สะสมไว้ได้ไม่จำกัด ซื้อเพิ่มได้ที่ร้านค้า · โอกาส SSR {T.GACHA.ssr * 100}% · SR {T.GACHA.sr * 100}% · ทุก {T.GACHA.pity} ซองได้ SR ขึ้นไปอย่างน้อย 1 ใบ
             </p>
             <button className="btn ghost" onClick={onClose}>
               กลับ
@@ -110,7 +162,7 @@ export default function Gacha({ open, onClose }: { open: boolean; onClose: () =>
           </>
         )}
 
-        {pack && stage === 'pack' && (
+        {!many && pack && stage === 'pack' && (
           <>
             <div className={'pack' + glow} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
               <div className="packtop" style={{ transform: `translateY(${-tear * 26}px) rotate(${tear * 14}deg)`, opacity: 1 - tear * 0.7 }}>
@@ -129,7 +181,7 @@ export default function Gacha({ open, onClose }: { open: boolean; onClose: () =>
           </>
         )}
 
-        {pack && s && stage !== 'pack' && (
+        {!many && pack && s && stage !== 'pack' && (
           <>
             <button className={'gcard' + (stage === 'shown' ? ' up' : '') + (stage === 'shown' ? glow : '')} onClick={flip} aria-label={stage === 'shown' ? s.en : 'แตะเพื่อพลิกการ์ด'}>
               <span className="gback">

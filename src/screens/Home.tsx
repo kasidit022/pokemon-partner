@@ -15,6 +15,7 @@ import Runner from './Runner'
 import Boss from './Boss'
 import Gym from './Gym'
 import Gacha from './Gacha'
+import Royale from './Royale'
 import { packsNow } from '../engine/gacha'
 import { badges, GYMS } from '../engine/battle'
 import { Fishing, Memory, Shadow, Whack } from './Mini'
@@ -72,7 +73,7 @@ export function Scene({ onEvolve }: { onEvolve: () => void }) {
           clearTimeout(animT.current)
           animT.current = setTimeout(() => setAnim(''), e.ms)
           if (e.name === 'punch') setHitKey((k) => k + 1)
-        } else {
+        } else if (e.type === 'fx') {
           const [dg, dc] = TYPE_FX[E.sp(m.sp).types[0]] ?? TYPE_FX.normal
           const at = (posRef.current / (scene.current?.clientWidth || 360)) * 100 // particles rise from where the partner stands
           const items: Fx[] = Array.from({ length: e.n ?? 3 }, (_, i) => ({
@@ -312,6 +313,7 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
   const [boss, setBoss] = useState(false)
   const [gym, setGym] = useState(false)
   const [gacha, setGacha] = useState(false)
+  const [royale, setRoyale] = useState(false)
   const [mini, setMini] = useState<'' | 'memory' | 'shadow' | 'fish' | 'whack'>('')
   const t = g.trainer
   const sp = E.sp(m.sp)
@@ -431,6 +433,18 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
             หลบ ยิง เก็บพลังงาน ปล่อยพลังตามธาตุ · บอสระดับ {t.boss.rank + 1} · ชนะแล้ว {t.boss.wins} ตัว
           </small>
         </button>
+        <button className="act wide" onClick={() => setRoyale(true)} disabled={!!m.act}>
+          <span className="dot" style={{ background: '#8e44ad' }}>
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="8" fill="none" stroke="#fff" strokeWidth="2" strokeDasharray="3 2" />
+              <circle cx="12" cy="12" r="3.2" fill="#fff" />
+            </svg>
+          </span>
+          แบทเทิลรอยัล
+          <small>
+            30 หรือ 60 ตัวในสนาม โซนหดเรื่อยๆ รอดตัวสุดท้ายชนะ · เหรียญและแรร์แคนดี้ไม่จำกัดต่อวัน · ชนะแล้ว {t.stats?.royaleWins ?? 0} ครั้ง
+          </small>
+        </button>
         <button className="act wide" onClick={() => setGacha(true)}>
           <span className="dot" style={{ background: '#e0a800' }}>
             <svg viewBox="0 0 24 24">
@@ -440,7 +454,7 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
           </span>
           เปิดซองการ์ด
           <small>
-            ลุ้น R · SR ★ · SSR 👑 · มี {packsNow(t)} ซอง (ฟรีวันละ {T.GACHA.perDay} สะสมได้ {T.GACHA.max})
+            ลุ้น R · SR ★ · SSR 👑 · มี {packsNow(t)} ซอง (ฟรีวันละ {T.GACHA.perDay} สะสมได้ไม่จำกัด ซื้อเพิ่มที่ร้านค้า)
           </small>
         </button>
         <button className="act wide" onClick={() => setGym(true)} disabled={!!m.act}>
@@ -565,6 +579,7 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
       <Boss open={boss} onClose={() => setBoss(false)} />
       <Gym open={gym} onClose={() => setGym(false)} />
       <Gacha open={gacha} onClose={() => setGacha(false)} />
+      <Royale open={royale} onClose={() => setRoyale(false)} />
       <Memory open={mini === 'memory'} onClose={() => setMini('')} />
       <Shadow open={mini === 'shadow'} onClose={() => setMini('')} />
       <Fishing open={mini === 'fish'} onClose={() => setMini('')} />

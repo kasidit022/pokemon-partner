@@ -60,3 +60,53 @@ export function takePack(game: Game, keep: boolean, now = Date.now()) {
   }
   return addMon(game, newMon(n.sp, { shiny: n.shiny, ...(n.rar === 'R' ? {} : { rar: n.rar }) }, now))
 }
+
+/** Buys `n` packs in the shop (ten at once are cheaper). They stack with the free ones, with no limit. */
+export function buyPacks(t: Trainer, n: 1 | 10, now = Date.now()) {
+  const cost = n === 10 ? T.GACHA.price10 : T.GACHA.price
+  if (t.coins < cost) return false
+  syncPacks(t, now)
+  t.coins -= cost
+  t.gacha!.packs += n
+  stat(t, 'packsBought', n)
+  return true
+}
+
+export type Pulled = { sp: number; rar: Rar; shiny: boolean; kept: boolean; coins: number }
+
+/** Opens up to `n` packs at once. With `sellR`, the R ones are swapped for coins and only SR and SSR are kept. */
+export function openMany(game: Game, n: number, sellR: boolean, now = Date.now(), rnd = Math.random): Pulled[] {
+  const out: Pulled[] = []
+  for (let i = 0; i < n; i++) {
+    const p = nextPack(game.trainer, now, rnd)
+    if (!p) break
+    const keep = !(sellR && p.rar === 'R')
+    takePack(game, keep, now)
+    out.push({ ...p, kept: keep, coins: keep ? 0 : T.GACHA.sell[p.rar] })
+  }
+  return out
+}
+
+let notify: (n: number, why: string) => void = () => {}
+/** Sets who hears about packs given away (the app shows a toast). */
+export function onPacks(f: (n: number, why: string) => void) {
+  notify = f
+}
+/** Gives `n` free packs for `why`. They stack like the others, with no limit. */
+export function addPacks(t: Trainer, n: number, why: string, now = Date.now()) {
+  n = Math.max(0, Math.floor(n))
+  if (!n) return 0
+  syncPacks(t, now)
+  t.gacha!.packs += n
+  stat(t, 'packsEarned', n)
+  notify(n, why)
+  return n
+}
+/** The first training of the day gives a few packs. */
+export function dailyPacks(t: Trainer, now = Date.now()) {
+  syncPacks(t, now)
+  const d = today(now)
+  if (t.gacha!.bonus === d) return 0
+  t.gacha!.bonus = d
+  return addPacks(t, T.PACKS.daily, 'ซ้อมครั้งแรกของวัน', now)
+}

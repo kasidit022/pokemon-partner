@@ -8,7 +8,7 @@ export const ITEMS: Item[] = [
   { id: 'sweet', name: 'ขนมหวาน', price: 15, group: 'food', desc: 'อิ่ม +10 · อารมณ์ +15', food: { h: 10, m: 15 } },
   { id: 'pokeball', name: 'โปเกบอล', price: 15, group: 'ball', desc: 'ใช้จับโปเกมอนป่า', ball: 1 },
   { id: 'greatball', name: 'ซูเปอร์บอล', price: 40, group: 'ball', desc: 'จับง่ายขึ้น ×1.5', ball: 1.5 },
-  { id: 'rare-candy', name: 'แรร์แคนดี้', price: 300, group: 'boost', desc: 'เลเวล +1 ทันที ใช้กับตัวไหนก็ได้ · ดรอปจากบอสและมินิเกมด้วย' },
+  { id: 'rare-candy', name: 'แรร์แคนดี้', price: 120, group: 'boost', desc: 'เลเวล +1 ทันที ใช้กับตัวไหนก็ได้ · ดรอปจากบอสและมินิเกมด้วย' },
   { id: 'power-band', name: 'ผ้าคาดพลัง', price: 400, group: 'held', desc: 'สวมแล้วดาเมจ +15% ทั้งตีบอสและยิม' },
   { id: 'heart-charm', name: 'สร้อยหัวใจ', price: 400, group: 'held', desc: 'สวมแล้วหัวใจตอนตีบอส +1 และ HP ในยิม +20%' },
   { id: 'quick-claw', name: 'กรงเล็บไว', price: 400, group: 'held', desc: 'สวมแล้วยิงเร็วขึ้น 12% ตอนตีบอส' },

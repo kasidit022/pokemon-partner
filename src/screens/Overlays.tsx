@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { store, ui, useGame } from '../store'
 import * as E from '../engine/engine'
+import * as T from '../engine/tuning'
+import * as K from '../engine/gacha'
 import type { Evo } from '../engine/types'
 import { itemName } from '../engine/items'
 import { beep, chime } from '../media'
@@ -237,6 +239,7 @@ export function Hatch() {
                 const e = gg.trainer.eggs.splice(idx, 1)[0]
                 const m = E.addMon(gg, E.newMon(e.sp, { shiny: e.shiny, lv: 1, bond: 100 }))
                 E.log(m, 'ฟักออกจากไข่')
+                K.addPacks(gg.trainer, T.PACKS.egg, 'ไข่ฟัก')
               })
               setCracked(false)
             }}

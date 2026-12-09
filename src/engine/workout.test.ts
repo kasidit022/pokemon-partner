@@ -153,7 +153,7 @@ describe('coin-run minigame', () => {
     applyRunner(g.trainer, r1, 200, NOON)
     expect(g.trainer.coins).toBe(300 + paid)
     expect(runnerLeft(g.trainer, NOON)).toBe(RUNNER.coinsPerDay - paid)
-    const r2 = runnerReward(g.trainer, 5000, 5000, NOON)
+    const r2 = runnerReward(g.trainer, 50000, 5000, NOON)
     expect(r2.coins).toBe(RUNNER.coinsPerDay - paid)
     expect(r2.capped).toBe(true)
     expect(r2.exp).toBe(RUNNER.expMax)

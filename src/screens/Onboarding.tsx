@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { store } from '../store'
 import * as E from '../engine/engine'
-import { Sprite, Thumb } from '../components/common'
+import { LangSwitch, Sprite, Thumb } from '../components/common'
 
 const STARTERS = [1, 4, 7, 152, 155, 158, 252, 255, 258, 25, 133]
 
@@ -13,6 +13,9 @@ export default function Onboarding() {
 
   return (
     <div className="page onboard">
+      <div className="langtop">
+        <LangSwitch />
+      </div>
       <h1 className="hero">คู่หูโปเกมอน</h1>
       <p className="hint">เลี้ยง ฝึก และเติบโตไปด้วยกัน</p>
       <label className="field">
