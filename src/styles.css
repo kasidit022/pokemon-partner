@@ -544,3 +544,43 @@ h4 { margin: 12px 0 8px; font-size: 16px; font-weight: 600; }
 @keyframes popup { to { transform: translate(-50%, -50px); opacity: 0; } }
 .clearme { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .clearme img { width: 64px; height: 64px; object-fit: contain; }
+
+/* UR and legendary cards: a rainbow (UR) or gold-violet (LEG) aura that never stops shifting */
+.px.ur { animation: urglow 2.4s linear infinite; }
+.px.leg { animation: legglow 1.8s ease-in-out infinite alternate; }
+@keyframes urglow {
+  0% { filter: drop-shadow(0 0 6px #ff4d6d) drop-shadow(0 0 2px #fff) hue-rotate(0deg) saturate(1.3); }
+  50% { filter: drop-shadow(0 0 6px #4dd2ff) drop-shadow(0 0 2px #fff) hue-rotate(180deg) saturate(1.3); }
+  100% { filter: drop-shadow(0 0 6px #ff4d6d) drop-shadow(0 0 2px #fff) hue-rotate(360deg) saturate(1.3); }
+}
+@keyframes legglow {
+  from { filter: drop-shadow(0 0 5px #ffd23f) drop-shadow(0 0 12px #b56cff) brightness(1.05); }
+  to { filter: drop-shadow(0 0 9px #fff3b0) drop-shadow(0 0 20px #8a3dff) brightness(1.2); }
+}
+.pack.ur { filter: drop-shadow(0 0 26px #7df9ff); animation: packrainbow 1.2s linear infinite; }
+.pack.leg { filter: drop-shadow(0 0 30px #b56cff); animation: packrainbow .8s linear infinite; }
+@keyframes packrainbow { from { filter: drop-shadow(0 0 24px #ff6ec7) hue-rotate(0deg); } to { filter: drop-shadow(0 0 24px #ff6ec7) hue-rotate(360deg); } }
+.gcard.ur .gface { border-color: transparent; background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(120deg, #ff4d6d, #ffcf40, #4dff88, #4dd2ff, #b56cff, #ff4d6d) border-box; box-shadow: 0 0 40px #7df9ffaa; }
+.gcard.ur .gface em { background: linear-gradient(90deg, #ff4d6d, #ffcf40, #4dff88, #4dd2ff, #b56cff); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 800; }
+.gcard.leg .gface { border-color: #8a3dff; box-shadow: 0 0 48px #b56cffcc, 0 0 18px #ffd23f; background: linear-gradient(160deg, color-mix(in srgb, #ffd23f 25%, var(--card)), color-mix(in srgb, #8a3dff 30%, var(--card))); }
+.gcard.leg .gface em { color: #8a3dff; font-weight: 800; letter-spacing: 1px; }
+.pull.ur { border-color: #4dd2ff; box-shadow: 0 0 16px #7df9ffcc; background: linear-gradient(160deg, #ff4d6d22, #4dd2ff22, #b56cff22); }
+.pull.leg { border-color: #8a3dff; box-shadow: 0 0 18px #b56cffcc, 0 0 6px #ffd23f; background: linear-gradient(160deg, #ffd23f33, #8a3dff33); }
+.pitybar { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: center; font-size: 12px; opacity: .85; margin: 4px 0; }
+.pitybar b { font-weight: 700; }
+
+/* tower defense */
+.defense .runtop .btn.small { margin: 0 0 0 auto; padding: 6px 12px; font-size: 13px; width: auto; white-space: nowrap; }
+.defbar { display: flex; gap: 6px; width: 100%; max-width: 560px; padding: 6px 10px 0; }
+.defbar .btn { flex: 1; padding: 8px 4px; font-size: 13px; margin: 0; }
+.defbar .btn:first-child { flex: 1.6; }
+.defpanel { width: 100%; max-width: 560px; padding: 6px 10px; min-height: 90px; }
+.deftower { display: grid; grid-template-columns: 52px 1fr; gap: 4px 10px; align-items: center; }
+.deftower .thumb { width: 52px; height: 52px; }
+.deftower small { display: block; font-size: 12px; opacity: .8; }
+.deftower .btnpair { grid-column: 1 / -1; }
+.defpick { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.defmon { flex: none; width: 92px; background: var(--card); border: 2px solid var(--line, #ddd); border-radius: 12px; padding: 4px; display: flex; flex-direction: column; align-items: center; font: inherit; color: inherit; }
+.defmon .thumb { width: 48px; height: 48px; }
+.defmon b { font-size: 11px; line-height: 1.2; }
+.defmon small { font-size: 10px; opacity: .8; }

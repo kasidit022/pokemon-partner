@@ -36,12 +36,15 @@ export function Sheet(props: { open: boolean; title: string; onClose?: () => voi
 }
 
 /** Animated Gen 5 sprite, falling back to the static image. */
-export function Sprite({ id, shiny, className, style }: { id: number; shiny?: boolean; className?: string; style?: React.CSSProperties }) {
+/** UR and legendary cards glow in special colours wherever they are drawn. */
+const aura = (rar?: string) => (rar === 'UR' ? 'ur ' : rar === 'LEG' ? 'leg ' : '')
+
+export function Sprite({ id, shiny, rar, className, style }: { id: number; shiny?: boolean; rar?: string; className?: string; style?: React.CSSProperties }) {
   const [src, setSrc] = useState(animUrl(id, shiny))
   useEffect(() => setSrc(animUrl(id, shiny)), [id, shiny])
   return (
     <img
-      className={'px ' + (isBlack(id) ? 'blk ' : '') + (className ?? '')}
+      className={'px ' + (isBlack(id) ? 'blk ' : '') + aura(rar) + (className ?? '')}
       style={style}
       src={src}
       alt=""
@@ -51,12 +54,12 @@ export function Sprite({ id, shiny, className, style }: { id: number; shiny?: bo
   )
 }
 
-export function Thumb({ id, shiny, dark }: { id: number; shiny?: boolean; dark?: boolean }) {
+export function Thumb({ id, shiny, dark, rar }: { id: number; shiny?: boolean; dark?: boolean; rar?: string }) {
   const [src, setSrc] = useState(shiny ? stillUrl(id, true) : thumbUrl(id))
   useEffect(() => setSrc(shiny ? stillUrl(id, true) : thumbUrl(id)), [id, shiny])
   return (
     <img
-      className={'px thumb' + (dark ? ' unknown' : isBlack(id) ? ' blk' : '')}
+      className={'px thumb ' + aura(rar) + (dark ? ' unknown' : isBlack(id) ? ' blk' : '')}
       src={src}
       alt=""
       loading="lazy"

@@ -245,7 +245,7 @@ function Work({ g, town, setMsg }: { g: Game; town: TownT; setMsg: (s: string) =
                 <div className="workers">
                   {ws.map((m) => (
                     <span key={m.id} className="worker">
-                      <Thumb id={m.sp} shiny={m.shiny} />
+                      <Thumb id={m.sp} shiny={m.shiny} rar={m.rar} />
                       <small>Lv.{m.lv}</small>
                     </span>
                   ))}
@@ -296,7 +296,7 @@ function Picker({ g, id, onClose }: { g: Game; id: W.JobId | null; onClose: () =
               disabled={!!e && e !== 'full'}
               onClick={() => (here ? A.townUnassign(m.id) : A.townAssign(m.id, id))}
             >
-              <Thumb id={m.sp} shiny={m.shiny} />
+              <Thumb id={m.sp} shiny={m.shiny} rar={m.rar} />
               <b>{E.displayName(m)}</b>
               <small>
                 Lv.{m.lv} · {E.sp(m.sp).types.map((t) => TYPE_TH[t] ?? t).join('/')}
@@ -509,7 +509,7 @@ function Clear({ zone, plot, onClose }: { zone: W.Zone; plot: number; onClose: (
               ))}
             </button>
             <div className="clearme">
-              <Sprite id={m.sp} shiny={m.shiny} />
+              <Sprite id={m.sp} shiny={m.shiny} rar={m.rar} />
               <small>
                 {E.displayName(m)} · {TOOL_TH[zone === 'forest' ? 'axe' : 'pick']} ขั้น {W.toolOf(town, zone)}
               </small>

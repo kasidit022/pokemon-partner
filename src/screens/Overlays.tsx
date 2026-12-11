@@ -81,7 +81,7 @@ export function Evolve({ monId, onDone }: { monId: string | null; onDone: () => 
         <div className="opts">
           {options.map((o) => (
             <button key={o.to} className="opt evoopt" onClick={() => start(o)}>
-              <Sprite id={o.to} shiny={mon.shiny} />
+              <Sprite id={o.to} shiny={mon.shiny} rar={mon.rar} />
               <span>
                 {E.sp(o.to).en}
                 <small>
@@ -105,7 +105,7 @@ export function Evolve({ monId, onDone }: { monId: string | null; onDone: () => 
     <div className="evoscreen" role="dialog" aria-label="วิวัฒนาการ">
       <p>{phase === 'done' ? `ยินดีด้วย! กลายเป็น ${E.sp(evo!.to).en} แล้ว!` : `เอ๊ะ? ${E.displayName(mon)} กำลังวิวัฒนาการ!`}</p>
       <div className={'evosprite' + (phase === 'anim' ? ' flashing' + (flip ? ' white' : '') : ' reveal')}>
-        <Sprite id={shownId} shiny={mon.shiny} />
+        <Sprite id={shownId} shiny={mon.shiny} rar={mon.rar} />
       </div>
       {phase === 'done' && <div className="confetti" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <i key={i} style={{ left: (i * 41) % 100 + '%', animationDelay: (i % 8) * 0.12 + 's', background: ['#ffc93c', '#ff5a7a', '#3a86ff', '#2fb36b'][i % 4] }} />)}</div>}
       {phase === 'anim' ? (

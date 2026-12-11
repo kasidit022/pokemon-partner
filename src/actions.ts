@@ -10,6 +10,7 @@ import * as G from './engine/battle'
 import * as K from './engine/gacha'
 import * as RY from './engine/royale'
 import * as TW from './engine/town'
+import * as DF from './engine/defense'
 import { item } from './engine/items'
 import { line, TYPE_FX, WISH } from './engine/lines'
 import { beep, chime } from './media'
@@ -544,6 +545,43 @@ export function royaleResult(mode: RY.RoyaleMode, place: number, kills: number, 
     const ups = E.gainParty(g, m, { exp: r.exp + w.exp, bond: r.bond + w.bond, str: r.str, sta: r.sta })
     E.log(m, `แบทเทิลรอยัล${C.modes[mode].name} อันดับ ${place}/${r.of} · ล้ม ${kills} ตัว`)
     celebrateLevels(m, ups)
+    out = r
+  })
+  return out
+}
+
+/** Pays for a cleared tower-defense wave right away, so closing the game mid-run loses nothing. */
+export function defenseWave(wave: number, key: 'def' | 'evo' = 'def'): DF.WaveReward | null {
+  let out: DF.WaveReward | null = null
+  store.update((g) => {
+    const m = E.activeMon(g)
+    const r = DF.waveReward(wave, m.lv, m.held)
+    DF.applyWave(g.trainer, wave, r, key)
+    if (r.packs) ui.toast(`🎴 ได้ซองการ์ด +${r.packs} · ${key === 'evo' ? 'ป้อมวิวัฒนาการ' : 'ป้องกันฐาน'}ด่าน ${wave}`)
+    out = r
+  })
+  return out
+}
+/** Ends a tower-defense run: EXP and training for the partner, energy and food once per run. */
+export function defenseEnd(waves: number, key: 'def' | 'evo' = 'def') {
+  let out: ReturnType<typeof DF.endReward> | null = null
+  store.update((g) => {
+    const m = E.activeMon(g)
+    E.tickMon(m)
+    const r = DF.endReward(waves)
+    const D = T.DEFENSE
+    const s = (g.trainer.stats ??= {})
+    s[key + 'Runs'] = (s[key + 'Runs'] ?? 0) + 1
+    if (waves >= 1) {
+      m.energy = E.clamp(m.energy - D.energy)
+      m.hunger = E.clamp(m.hunger - D.hunger)
+      m.mood = E.clamp(m.mood + D.mood)
+      train(g)
+      const w = wishBonus(g, m, 'game')
+      const ups = E.gainParty(g, m, { exp: r.exp + w.exp, bond: r.bond + w.bond, str: r.str, sta: r.sta })
+      E.log(m, `${key === 'evo' ? 'ป้อมวิวัฒนาการ' : 'ป้องกันฐาน'}ได้ ${waves} ด่าน`)
+      celebrateLevels(m, ups)
+    }
     out = r
   })
   return out

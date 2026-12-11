@@ -78,7 +78,7 @@ export default function BagSheet({ open, onClose, onEvolve }: { open: boolean; o
                     <div className="bagusers">
                       {byParty.map((mon) => (
                         <button key={mon.id} className="opt evoopt baguser" disabled={mon.lv >= 100} onClick={() => candy(mon.id)}>
-                          <Thumb id={mon.sp} shiny={mon.shiny} />
+                          <Thumb id={mon.sp} shiny={mon.shiny} rar={mon.rar} />
                           <span>
                             {E.displayName(mon)}
                             <small>
@@ -106,7 +106,7 @@ export default function BagSheet({ open, onClose, onEvolve }: { open: boolean; o
                             onEvolve(mon.id)
                           }}
                         >
-                          <Thumb id={mon.sp} shiny={mon.shiny} />
+                          <Thumb id={mon.sp} shiny={mon.shiny} rar={mon.rar} />
                           <span>
                             {E.displayName(mon)} → {E.sp(evo.to).en}
                             <small>

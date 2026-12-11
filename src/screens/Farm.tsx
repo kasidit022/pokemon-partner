@@ -142,7 +142,7 @@ export default function Farm() {
           >
             <span className="farmshadow" />
             <span className={'pet ' + (m.sleeping ? 'sleep' : a.anim || 'idle')}>
-              <Sprite id={m.sp} shiny={m.shiny} />
+              <Sprite id={m.sp} shiny={m.shiny} rar={m.rar} />
             </span>
             {(a.emote || m.sleeping) && <span className="farmemote">{m.sleeping ? 'z' : a.emote}</span>}
             {a.label && (

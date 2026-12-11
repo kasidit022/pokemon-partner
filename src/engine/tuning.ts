@@ -217,20 +217,30 @@ export const HELD = { power: 1.15, heartHp: 1.2, hearts: 1, claw: 1.12, coin: 1.
 export const levelCoins = (lv: number, held?: string) => (1 + lv * LEVEL.coins) * (held === 'amulet-coin' ? HELD.coin : 1)
 
 // Card packs: perDay free ones a day, stacking with no limit (max), and more sold in the shop at price each (ten for price10). bonus multiplies damage (boss and battles) and battle HP.
-// Every `pity`-th pack in a row without an SR or better is an SR. sell is the coins for a partner not kept.
+// Odds per pack: leg, ur, ssr, sr (the rest is R). Guarantees: within `pity` packs an SR or better, within pitySSR an SSR or better,
+// within pityUR a UR or better, within pityLEG a legendary. sell is the coins for a partner not kept.
+// UR is an ordinary fully grown species, LEG a legendary one; both come at level 100 with every training stat at level `maxStat`, always shiny.
 export const GACHA = {
   perDay: 5,
   max: Infinity,
   price: 100,
   price10: 900,
   sr: 0.17,
-  ssr: 0.03,
+  ssr: 0.04,
+  ur: 0.008,
+  leg: 0.004,
   pity: 5,
-  bonus: { R: 1, SR: 1.1, SSR: 1.2 },
-  sell: { R: 15, SR: 60, SSR: 200 },
+  pitySSR: 30,
+  pityUR: 100,
+  pityLEG: 200,
+  maxStat: 50,
+  bonus: { R: 1, SR: 1.1, SSR: 1.2, UR: 1.4, LEG: 1.6 },
+  sell: { R: 15, SR: 60, SSR: 200, UR: 1500, LEG: 3000 },
 }
-export const rarBonus = (rar?: 'R' | 'SR' | 'SSR') => GACHA.bonus[rar ?? 'R']
-export const RAR_MARK = { R: '', SR: ' ★', SSR: ' 👑' }
+export const rarBonus = (rar?: 'R' | 'SR' | 'SSR' | 'UR' | 'LEG') => GACHA.bonus[rar ?? 'R']
+export const RAR_MARK = { R: '', SR: ' ★', SSR: ' 👑', UR: ' 💎', LEG: ' 🔱' }
+/** Training-stat points that make level `lv` (the inverse of statLevel). */
+export const statFor = (lv: number) => 10 * (lv - 1) ** 2
 
 // Gym battles (rock-paper-scissors). A round's damage is base × the attacker's power × type ÷ the defender's bulk.
 export const GYM = {
@@ -375,7 +385,27 @@ export const ROYALE = {
   heroHp: 1.5,
   heroDmg: 1.15,
   // rivals still standing grow this much stronger each time the zone closes in
-  rivalPerStage: 0.15,
+  rivalPerStage: 0.2,
+  // every rival starts this much stronger than its species alone
+  botHp: 1.05,
+  botDmg: 1.08,
+  // rival kinds: [share, hp, dmg, rate of fire (lower is faster), speed, range]; the rest are plain
+  kinds: {
+    sniper: [0.18, 0.9, 1.25, 1.35, 0.95, 1.45],
+    rush: [0.16, 1.05, 1.15, 0.85, 1.3, 0.6],
+    tank: [0.14, 1.9, 0.9, 1.05, 0.85, 0.95],
+    elite: [0.05, 2, 1.35, 0.95, 1.1, 1.15],
+  } as Record<'sniper' | 'rush' | 'tank' | 'elite', [number, number, number, number, number, number]>,
+  // rivals use a skill every `botSkill` seconds (a random time between) when a foe is in range, from botSkillFrom seconds into the match, and dodge sideways when hit
+  botSkill: [5, 10],
+  botSkillFrom: 50,
+  botDodge: 0.25,
+  // the partner's skills: dash (seconds of cooldown, of the dash, of not being hit) and the special move (cooldown, shots, damage each)
+  dash: { cd: 4, time: 0.22, speed: 4, safe: 0.4 },
+  ult: { cd: 14, shots: 18, dmg: 1.6, pierce: 2 },
+  // Arceus roams the edge of the zone once that edge is inside the arena (during the first shrink) and hunts whoever is near it.
+  // It stays between `inside` px inside the edge and `outside` px beyond it; touching it burns `dps` of max HP a second.
+  arceus: { count: { normal: 1, long: 2 }, speed: 170, dashSpeed: 380, dashEvery: [4, 7], warn: 0.8, dashTime: 1.1, inside: 150, outside: 260, sense: 520, touch: 54, dps: 0.9, knock: 110 },
   perStrLv: 0.05,
   perStaLv: 0.05,
   regenAfter: 4,
@@ -508,4 +538,119 @@ export const TOWN = {
     [700, 'อาณาจักร'],
   ] as [number, string][],
   plotScore: 5,
+}
+
+// Tower defense ("ป้องกันฐาน"): the party stands on pads along a path and stops endless waves of wild pokemon.
+// A tower's numbers come from the royale ones (species, level, training, held item, card rarity), times dmg, and its role by type.
+// Upgrades: each level multiplies damage by upDmg and the time between shots by upRate, and costs upBase × upGrow^(level-1) gold.
+export const DEFENSE = {
+  energy: 15,
+  hunger: 8,
+  mood: 8,
+  lives: 20,
+  gold: 160,
+  // pads open at the start, and the gold for each one after
+  freeSlots: 2,
+  slots: [0, 0, 120, 260, 480, 800, 1300, 2000],
+  dmg: 1,
+  range: 105,
+  upDmg: 1.3,
+  upRate: 0.96,
+  upRange: 0.04,
+  upBase: 45,
+  upGrow: 1.42,
+  maxLv: 15,
+  sellBack: 0.6,
+  // a tower evolves (in the match only) when its upgrade level reaches each of these, if its species has a next stage;
+  // every evolution adds evoBoost damage on top of the better species stats
+  evoAt: [5, 10],
+  evoBoost: 1.2,
+  // role by type: [damage, time between shots, range]
+  roles: {
+    splash: [0.85, 1.15, 0.95],
+    slow: [0.75, 1, 1],
+    chain: [0.8, 1.05, 1],
+    poison: [0.55, 0.9, 1],
+    snipe: [1.6, 1.7, 1.6],
+    heavy: [2.1, 1.75, 0.9],
+    rapid: [0.55, 0.5, 0.95],
+  } as Record<string, [number, number, number]>,
+  splashR: 42,
+  slow: [0.55, 1.2],
+  chain: [2, 75, 0.6],
+  poison: [0.6, 3],
+  crit: [0.25, 2.5],
+  stun: [0.2, 0.35],
+  // enemies: HP grows by hpGrow a wave, bosses every bossEvery waves, fast swarms every swarmEvery
+  hp: 34,
+  hpGrow: 1.115,
+  speed: 46,
+  count: [7, 0.75, 38],
+  bossEvery: 10,
+  bossHp: 22,
+  swarmEvery: 5,
+  // gold: per kill (base + per wave), per wave cleared
+  killGold: [3, 0.35],
+  waveGold: [25, 3],
+  // real rewards, paid as each wave is cleared: coins (base + per wave), candies on every candyEvery-th wave, packs on every packEvery-th
+  coins: [12, 4],
+  candyEvery: 5,
+  packEvery: 10,
+  // at the end: EXP per wave, capped
+  expPerWave: 8,
+  expMax: 600,
+  str: 4,
+  sta: 4,
+  bond: 6,
+}
+
+// Evo TD ("ป้อมวิวัฒนาการ"), in the style of Element TD / Green TD: towers go anywhere on an open grid, so they form the maze
+// the wild pokemon walk; each tower is a pokemon line bought at its first stage and evolved with gold, then starred up.
+export const EVOTD = {
+  cols: 12,
+  rows: 16,
+  cell: 30,
+  lives: 20,
+  gold: 200,
+  // every tower's damage, on top of its line's numbers
+  dmg: 1.8,
+  // gold to buy a first stage, to evolve to the second and third, and the multipliers each stage gets
+  cost: [45, 110, 280],
+  stageDmg: [1, 2.7, 7.5],
+  stageRate: [1, 0.9, 0.8],
+  stageRange: [1, 1.15, 1.3],
+  // stars after the last stage: cost starBase × starGrow^stars, damage ×starDmg each, up to maxStars
+  starBase: 260,
+  starGrow: 1.6,
+  starDmg: 1.35,
+  maxStars: 5,
+  sellBack: 0.75,
+  // interest on gold kept at the end of a wave, capped at interestCap + wave × interestPer
+  interest: 0.03,
+  interestCap: 30,
+  interestPer: 4,
+  // enemies: one species a wave; flyers every flyEvery waves cross straight over the maze; a boss every bossEvery
+  hp: 22,
+  hpGrow: 1.12,
+  count: 12,
+  speed: 44,
+  flyEvery: 4,
+  bossEvery: 10,
+  bossHp: 20,
+  killGold: [2, 0.3],
+  waveGold: [20, 2],
+  // effects: splash radius and share, slow (factor, seconds), poison (share of damage a second, seconds),
+  // chain targets per stage, stun (chance, seconds), crit (chance, multiplier), curse (extra damage taken per stage, seconds)
+  splash: [36, 0.5],
+  slow: [0.6, 1.2],
+  poison: [0.8, 3],
+  chain: [2, 3, 5],
+  stun: [0.2, 0.4],
+  crit: [0.25, 2.5],
+  curse: [0.15, 0.25, 0.4],
+  curseSec: 3,
+  // rewards and costs paid like the base defense
+  energy: 15,
+  hunger: 8,
+  mood: 8,
 }

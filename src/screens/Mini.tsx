@@ -188,7 +188,7 @@ export function Memory({ open, onClose }: Props) {
         {phase === 'ready' && (
           <>
             <div className="minihero">
-              <Sprite id={m.sp} shiny={m.shiny} />
+              <Sprite id={m.sp} shiny={m.shiny} rar={m.rar} />
             </div>
             {note && <p className="toastline">{note}</p>}
             <button className="btn red" onClick={start}>
@@ -599,7 +599,7 @@ export function Fishing({ open, onClose }: Props) {
         <div className="pondwater" />
         <div className="pondbank" />
         <div className="pondmon">
-          <Sprite id={m.sp} shiny={m.shiny} />
+          <Sprite id={m.sp} shiny={m.shiny} rar={m.rar} />
         </div>
         <div className="pondline" />
         <div className="bobber" />
@@ -814,7 +814,7 @@ export function Whack({ open, onClose }: Props) {
         {phase === 'ready' && (
           <>
             <div className="minihero">
-              <Sprite id={m.sp} shiny={m.shiny} />
+              <Sprite id={m.sp} shiny={m.shiny} rar={m.rar} />
             </div>
             {note && <p className="toastline">{note}</p>}
             <button className="btn red" onClick={start}>

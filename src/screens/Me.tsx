@@ -103,7 +103,7 @@ export default function Me() {
               ['แรร์แคนดี้ที่ใช้', `${st.candy ?? 0} เม็ด`],
               ['แบทเทิลรอยัล เล่น · ชนะ · อันดับดีสุด', `${st.royale ?? 0} · ${st.royaleWins ?? 0} · ${st.royaleBest ? '#' + st.royaleBest : '-'}`],
               ['แบทเทิลรอยัล ล้มรวม · มากสุดต่อเกม', `${st.royaleKills ?? 0} · ${st.royaleMostKills ?? 0}`],
-              ['ซองที่เปิด · SR · SSR', `${st.packs ?? 0} · ${st.packSR ?? 0} · ${st.packSSR ?? 0}`],
+              ['ซองที่เปิด · SR · SSR · UR · LEG', `${st.packs ?? 0} · ${st.packSR ?? 0} · ${st.packSSR ?? 0} · ${st.packUR ?? 0} · ${st.packLEG ?? 0}`],
               ['Pikachu สีดำ', t.black ? 'ได้แล้ว' : 'ยังไม่ได้'],
             ] as [string, string][]
           ).map(([k, v]) => (
@@ -287,7 +287,7 @@ function AwayCard({ kind }: { kind: Camp.AwayKind }) {
           {canGo.map((m) => (
             <div key={m.id} className="bagusers" style={{ gridColumn: '1 / -1' }}>
               <button className="opt evoopt baguser" onClick={() => setPickId(pickId === m.id ? '' : m.id)}>
-                <Thumb id={m.sp} shiny={m.shiny} />
+                <Thumb id={m.sp} shiny={m.shiny} rar={m.rar} />
                 <span>
                   {E.displayName(m)}
                   <small>

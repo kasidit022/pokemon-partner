@@ -25,7 +25,7 @@ export type Species = {
   evos: Evo[]
 }
 
-export type Rar = 'R' | 'SR' | 'SSR'
+export type Rar = 'R' | 'SR' | 'SSR' | 'UR' | 'LEG'
 
 export type Activity = { type: 'med' | 'walk' | 'run'; start: number; dur?: number }
 
@@ -62,8 +62,8 @@ export type Mon = {
   buff: number
   /** Away since `start`, for `hours`: at the boxing camp, or at work when `kind` says so. */
   camp: { start: number; hours: number; kind?: 'work' } | null
-  /** Rarity from a card pack: SR and SSR have better stats. None means R. */
-  rar?: 'SR' | 'SSR'
+  /** Rarity from a card pack: SR and up have better stats; UR and LEG come at full level and stats, in special colours. None means R. */
+  rar?: Exclude<Rar, 'R'>
   /** The town job it works at, if any. */
   job?: string
   /** The held item it wears, if any. */
@@ -101,7 +101,7 @@ export type Trainer = {
   /** Gyms: badges won (gyms are beaten in order), and the day a rematch last paid coins. */
   gym?: { badges: number; d: string }
   /** Card packs: the day they were last counted, how many wait, packs since the last SR or better, and what the next one holds. */
-  gacha?: { d: string; packs: number; pity: number; bonus?: string; next?: { sp: number; rar: Rar; shiny: boolean } }
+  gacha?: { d: string; packs: number; pity: number; bonus?: string; next?: { sp: number; rar: Rar; shiny: boolean }; /** packs since the last SSR+, UR+ and LEG, for their guarantees */ pt?: { ssr: number; ur: number; leg: number } }
   /** The town: cleared plots, stock, what waits at each job site, tools, buildings and pokemon asking to move in. */
   town?: Town
   /** Counters and records for the statistics card. */

@@ -16,6 +16,8 @@ import Boss from './Boss'
 import Gym from './Gym'
 import Gacha from './Gacha'
 import Royale from './Royale'
+import Defense from './Defense'
+import EvoTD from './EvoTD'
 import { packsNow } from '../engine/gacha'
 import { badges, GYMS } from '../engine/battle'
 import { Fishing, Memory, Shadow, Whack } from './Mini'
@@ -252,7 +254,7 @@ export function Scene({ onEvolve }: { onEvolve: () => void }) {
       )}
       <button className={'pw' + (walk.flip ? ' flip' : '')} aria-label="ลูบหัว" {...touch}>
         <div className={'pet ' + (anim || (walk.on ? 'run' : base))}>
-          <Sprite id={m.sp} shiny={m.shiny} />
+          <Sprite id={m.sp} shiny={m.shiny} rar={m.rar} />
         </div>
       </button>
       <div className="dim" />
@@ -314,6 +316,8 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
   const [gym, setGym] = useState(false)
   const [gacha, setGacha] = useState(false)
   const [royale, setRoyale] = useState(false)
+  const [defense, setDefense] = useState(false)
+  const [evotd, setEvotd] = useState(false)
   const [mini, setMini] = useState<'' | 'memory' | 'shadow' | 'fish' | 'whack'>('')
   const t = g.trainer
   const sp = E.sp(m.sp)
@@ -445,6 +449,17 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
             30 หรือ 60 ตัวในสนาม โซนหดเรื่อยๆ รอดตัวสุดท้ายชนะ · เหรียญและแรร์แคนดี้ไม่จำกัดต่อวัน · ชนะแล้ว {t.stats?.royaleWins ?? 0} ครั้ง
           </small>
         </button>
+        <button className="act wide" onClick={() => setDefense(true)} disabled={!!m.act}>
+          <span className="dot" style={{ background: '#2e8b57' }}>
+            <svg viewBox="0 0 24 24">
+              <path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z" fill="#fff" />
+            </svg>
+          </span>
+          ป้องกันฐาน
+          <small>
+            วางทีมโปเกมอนกันฝูงศัตรูไม่รู้จบ อัปเกรดได้ เซฟเล่นต่อได้ · เหรียญ แคนดี้ ซองการ์ดทุกด่าน · ดีสุด ด่าน {t.stats?.defBest ?? 0}
+          </small>
+        </button>
         <button className="act wide" onClick={() => setGacha(true)}>
           <span className="dot" style={{ background: '#e0a800' }}>
             <svg viewBox="0 0 24 24">
@@ -454,7 +469,7 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
           </span>
           เปิดซองการ์ด
           <small>
-            ลุ้น R · SR ★ · SSR 👑 · มี {packsNow(t)} ซอง (ฟรีวันละ {T.GACHA.perDay} สะสมได้ไม่จำกัด ซื้อเพิ่มที่ร้านค้า)
+            ลุ้น R · SR ★ · SSR 👑 · UR 💎 · LEGENDARY 🔱 · มี {packsNow(t)} ซอง (ฟรีวันละ {T.GACHA.perDay} สะสมได้ไม่จำกัด ซื้อเพิ่มที่ร้านค้า)
           </small>
         </button>
         <button className="act wide" onClick={() => setGym(true)} disabled={!!m.act}>
@@ -504,6 +519,15 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
           </span>
           ตีให้ทัน
           <small>ฝึกพลังหมัด</small>
+        </button>
+        <button className="act" onClick={() => setEvotd(true)} disabled={!!m.act}>
+          <span className="dot" style={{ background: '#6a8f2a' }}>
+            <svg viewBox="0 0 24 24">
+              <path d="M5 20V9l3-2 3 2v11M13 20v-7l3-2 3 2v7M3 20h18" stroke="#fff" strokeWidth="2" fill="none" strokeLinejoin="round" />
+            </svg>
+          </span>
+          ป้อมวิวัฒนาการ
+          <small>สร้างเขาวงกต วิวัฒนาการป้อม · ดีสุด ด่าน {t.stats?.evoBest ?? 0}</small>
         </button>
       </section>
 
@@ -580,6 +604,8 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
       <Gym open={gym} onClose={() => setGym(false)} />
       <Gacha open={gacha} onClose={() => setGacha(false)} />
       <Royale open={royale} onClose={() => setRoyale(false)} />
+      <Defense open={defense} onClose={() => setDefense(false)} />
+      <EvoTD open={evotd} onClose={() => setEvotd(false)} />
       <Memory open={mini === 'memory'} onClose={() => setMini('')} />
       <Shadow open={mini === 'shadow'} onClose={() => setMini('')} />
       <Fishing open={mini === 'fish'} onClose={() => setMini('')} />

@@ -33,7 +33,7 @@ export default function Party({ onEvolve, goHome }: { onEvolve: (monId: string) 
         {party.map((m) => (
           <button key={m.id} className={'pcard' + (m.id === g.trainer.active ? ' active' : '')} onClick={() => setSel(m.id)}>
             <div className="pimg">
-              <Sprite id={m.sp} shiny={m.shiny} />
+              <Sprite id={m.sp} shiny={m.shiny} rar={m.rar} />
             </div>
             <div className="pinfo">
               <b>
@@ -81,7 +81,7 @@ export default function Party({ onEvolve, goHome }: { onEvolve: (monId: string) 
         <div className="grid">
           {pc.map((m) => (
             <button key={m.id} className="cell" onClick={() => setSel(m.id)}>
-              <Thumb id={m.sp} shiny={m.shiny} />
+              <Thumb id={m.sp} shiny={m.shiny} rar={m.rar} />
               <span>{E.displayName(m)}</span>
               <small>Lv.{m.lv}</small>
             </button>
@@ -122,7 +122,7 @@ function MonSheet({ mon, onClose, onEvolve, goHome }: { mon: Mon | null; onClose
     <Sheet open title={E.displayName(mon)} onClose={close}>
       <div className="monhead">
         <div className="bigsprite">
-          <Sprite id={mon.sp} shiny={mon.shiny} />
+          <Sprite id={mon.sp} shiny={mon.shiny} rar={mon.rar} />
         </div>
         <div>
           <div>

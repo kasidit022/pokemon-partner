@@ -15,7 +15,7 @@ const FR = 16 // fighter hit radius
 const CR = 15 // crate half size
 const C = T.ROYALE
 
-type Up = 'multi' | 'rapid' | 'power' | 'hp' | 'speed' | 'range' | 'pierce' | 'regen' | 'magnet'
+type Up = 'multi' | 'rapid' | 'power' | 'hp' | 'speed' | 'range' | 'pierce' | 'regen' | 'magnet' | 'orbit' | 'crit' | 'steal' | 'cool'
 // name, what it does, how many times it stacks
 const UP: Record<Up, [string, string, number]> = {
   multi: ['ยิงหลายลูก', 'ยิงเพิ่มอีก 1 ลูกต่อนัด', 4],
@@ -27,6 +27,10 @@ const UP: Record<Up, [string, string, number]> = {
   pierce: ['ทะลุทะลวง', 'กระสุนทะลุได้อีก 1 ตัว', 2],
   regen: ['ฟื้นตัว', 'HP ฟื้นเร็วขึ้นและเริ่มฟื้นไวขึ้น', 3],
   magnet: ['แม่เหล็ก', 'ดูดของที่ตกจากไกลขึ้น', 2],
+  orbit: ['ลูกพลังโคจร', 'ลูกพลังหมุนรอบตัว ชนศัตรูแล้วระเบิด +1 ลูก', 3],
+  crit: ['คริติคอล', 'โอกาสดาเมจ x2 เพิ่ม 15%', 3],
+  steal: ['ดูดเลือด', 'ดาเมจที่ทำได้คืนเป็น HP 4%', 3],
+  cool: ['สมาธิ', 'คูลดาวน์พุ่งหลบและท่าไม้ตาย -20%', 3],
 }
 const UPS = Object.keys(UP) as Up[]
 
@@ -57,8 +61,21 @@ type F = {
   face: number
   /** A rival that picks fights with other rivals; the others only shoot back. Every rival goes for the partner. */
   wild: boolean
+  /** What sort of rival: plain, long-range sniper, close-range rusher, tank, or an elite with a crown. */
+  kind: Kind
+  /** Seconds until the rival's next skill. */
+  skill: number
+  /** Seconds of dash left (moves much faster). */
+  dash: number
+  dashX: number
+  dashY: number
+  /** Seconds until the partner's orbiting orbs can hit this one again. */
+  orbHit: number
 }
-type Shot = { x: number; y: number; vx: number; vy: number; dmg: number; owner: number; life: number; c: string; pierce: number; hit: number[]; type: string }
+type Kind = 'plain' | 'sniper' | 'rush' | 'tank' | 'elite'
+/** Arceus, roaming the edge of the zone. It cannot be hurt. */
+type Arc = { x: number; y: number; ang: number; dash: number; warn: number; next: number; face: number; dx: number; dy: number; roar: number }
+type Shot = { x: number; y: number; vx: number; vy: number; dmg: number; owner: number; life: number; c: string; pierce: number; hit: number[]; type: string; big?: boolean }
 type Crate = { x: number; y: number; hp: number }
 type LootKind = 'heal' | 'coin' | 'xp' | 'candy' | 'shield'
 type Loot = { x: number; y: number; kind: LootKind; v: number; t: number }
@@ -90,11 +107,26 @@ type World = {
   hurt: number
   found: { coins: number; candy: number }
   feed: { s: string; t: number }[]
-  joy: { ox: number; oy: number; x: number; y: number } | null
+  joy: { ox: number; oy: number; x: number; y: number; id: number } | null
   keys: Set<string>
   end: number // seconds since the match was decided
   place: number
   shiny: boolean
+  /** Arceus hunting along the zone's edge (none until the zone first closes in). */
+  arc: Arc[]
+  /** The partner's skills: seconds until dash and the special move are ready, and how long it cannot be hit. */
+  cd: { dash: number; ult: number }
+  cdMul: number
+  safe: number
+  dir: { x: number; y: number }
+  crit: number
+  steal: number
+  orbit: number
+  /** For the headless simulation: the partner plays itself. */
+  auto?: boolean
+  /** How many fell to Arceus, and the seconds the partner spent in its reach. */
+  arcKills: number
+  arcTouch: number
 }
 
 /* ---------- sprites ---------- */
@@ -142,7 +174,34 @@ function makeFighter(id: number, spId: number, lv: number, s: RY.FStats, x: numb
     strafe: Math.random() < 0.5 ? 1 : -1,
     face: 1,
     wild: Math.random() < C.wildShare,
+    kind: 'plain',
+    skill: rnd(C.botSkill[0], C.botSkill[1]),
+    dash: 0,
+    dashX: 0,
+    dashY: 0,
+    orbHit: 0,
   }
+}
+
+/** Makes a fresh rival one of the kinds, with its kind's numbers. */
+function giveKind(f: F) {
+  let r = Math.random()
+  for (const [k, v] of Object.entries(C.kinds) as [Exclude<Kind, 'plain'>, number[]][]) {
+    if (r < v[0]) {
+      f.kind = k
+      f.max *= v[1]
+      f.dmg *= v[2]
+      f.fireEvery *= v[3]
+      f.speed *= v[4]
+      f.range *= v[5]
+      if (k === 'elite') f.wild = true
+      break
+    }
+    r -= v[0]
+  }
+  f.max = Math.round(f.max * C.botHp)
+  f.hp = f.max
+  f.dmg *= C.botDmg
 }
 
 export function freshWorld(mode: RY.RoyaleMode, m: { sp: number; lv: number; shiny: boolean }, hs: RY.FStats, h: number): World {
@@ -172,7 +231,9 @@ export function freshWorld(mode: RY.RoyaleMode, m: { sp: number; lv: number; shi
       spots.pop()
       p = spot(200)
     }
-    fs.push(makeFighter(i, r.sp, r.lv, RY.baseStats(r.sp, r.lv), p.x, p.y, false))
+    const f = makeFighter(i, r.sp, r.lv, RY.baseStats(r.sp, r.lv), p.x, p.y, false)
+    giveKind(f)
+    fs.push(f)
   }
   const crates: Crate[] = []
   for (let i = 0; i < M.crates; i++) {
@@ -212,6 +273,16 @@ export function freshWorld(mode: RY.RoyaleMode, m: { sp: number; lv: number; shi
     end: -1,
     place: 0,
     shiny: m.shiny,
+    arc: [],
+    cd: { dash: 0, ult: 3 },
+    cdMul: 1,
+    safe: 0,
+    dir: { x: 1, y: 0 },
+    crit: 0,
+    steal: 0,
+    orbit: 0,
+    arcKills: 0,
+    arcTouch: 0,
   }
   nextCircle(w)
   return w
@@ -233,7 +304,7 @@ function nextCircle(w: World) {
 }
 
 /* ---------- rules of the match ---------- */
-type Sfx = 'hit' | 'hurt' | 'kill' | 'loot' | 'lvup' | 'zone' | 'candy'
+type Sfx = 'hit' | 'hurt' | 'kill' | 'loot' | 'lvup' | 'zone' | 'candy' | 'roar' | 'dash' | 'ult'
 
 function stepZone(w: World, dt: number, sfx: (s: Sfx) => void) {
   const z = w.zone
@@ -270,19 +341,32 @@ function stepZone(w: World, dt: number, sfx: (s: Sfx) => void) {
 
 const outside = (w: World, f: { x: number; y: number }) => dist2(f, { x: w.zone.cx, y: w.zone.cy }) > w.zone.r * w.zone.r
 
-function shoot(w: World, f: F, tx: number, ty: number, spread: number) {
+function shoot(w: World, f: F, tx: number, ty: number, spread: number, o: { n?: number; fan?: number; mult?: number; speed?: number; range?: number } = {}) {
   const a0 = Math.atan2(ty - f.y, tx - f.x) + (f.hero ? 0 : rnd(-spread, spread))
-  const n = f.hero ? w.multi : 1
-  const sp = C.shotSpeed
-  const life = (f.range / sp) * 1.05
+  const n = o.n ?? (f.hero ? w.multi : 1)
+  const sp = C.shotSpeed * (o.speed ?? 1)
+  const life = ((f.range * (o.range ?? 1)) / sp) * 1.05
   const c = TYPE_COLOR[f.type] ?? '#ffc93c'
   for (let i = 0; i < n; i++) {
-    const a = a0 + (i - (n - 1) / 2) * 0.13
+    const a = a0 + (i - (n - 1) / 2) * (o.fan ?? 0.13)
     // more shots share the damage a little, so a wider fan is not simply n times stronger
-    const dmg = f.dmg / (1 + 0.35 * (n - 1))
-    w.shots.push({ x: f.x, y: f.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg, owner: f.id, life, c, pierce: f.hero ? w.pierce : 0, hit: [], type: f.type })
+    let dmg = (f.dmg * (o.mult ?? 1)) / (o.n ? 1 : 1 + 0.35 * (n - 1))
+    const crit = f.hero && Math.random() < w.crit
+    if (crit) dmg *= 2
+    w.shots.push({ x: f.x, y: f.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg, owner: f.id, life, c, pierce: f.hero ? w.pierce : 0, hit: [], type: f.type, big: crit || (o.mult ?? 1) > 1.5 })
   }
   f.face = tx > f.x ? -1 : 1
+}
+/** A ring of shots all around `f`. */
+function nova(w: World, f: F, n: number, mult: number, pierce = 0) {
+  const c = TYPE_COLOR[f.type] ?? '#ffc93c'
+  const sp = C.shotSpeed * 0.9
+  const life = ((f.range * 1.2) / sp) * 1.05
+  const a0 = Math.random() * Math.PI
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i / n) * Math.PI * 2
+    w.shots.push({ x: f.x, y: f.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, dmg: f.dmg * mult, owner: f.id, life, c, pierce, hit: [], type: f.type, big: true })
+  }
 }
 
 function drop(w: World, x: number, y: number, kind: LootKind, v: number) {
@@ -300,7 +384,7 @@ function gainXp(w: World, n: number) {
   }
 }
 
-function kill(w: World, victim: F, by: F | undefined, sfx: (s: Sfx) => void) {
+function kill(w: World, victim: F, by: F | undefined, sfx: (s: Sfx) => void, arceus = false) {
   victim.alive = false
   victim.hp = 0
   const name = E.sp(victim.sp).en
@@ -313,7 +397,8 @@ function kill(w: World, victim: F, by: F | undefined, sfx: (s: Sfx) => void) {
       by.hp = Math.min(by.max, by.hp + by.max * 0.3)
     }
   }
-  w.feed.unshift({ s: by && by !== victim ? `${by.hero ? 'คุณ' : E.sp(by.sp).en} ล้ม ${victim.hero ? 'คุณ' : name}` : `${victim.hero ? 'คุณ' : name} ตกโซน`, t: 0 })
+  const who = victim.hero ? 'คุณ' : name
+  w.feed.unshift({ s: by && by !== victim ? `${by.hero ? 'คุณ' : E.sp(by.sp).en} ล้ม ${who}` : arceus ? `Arceus ขยี้ ${who}` : `${who} ตกโซน`, t: 0 })
   w.feed.length = Math.min(w.feed.length, 4)
   if (victim.hero) return
   drop(w, victim.x, victim.y, 'xp', 6 + victim.kills * 2)
@@ -329,13 +414,21 @@ function kill(w: World, victim: F, by: F | undefined, sfx: (s: Sfx) => void) {
 function hurt(w: World, f: F, dmg: number, by: F | undefined, sfx: (s: Sfx) => void) {
   if (!f.alive) return
   if (f.hero) {
-    if (w.shield > 0) return
+    if (w.shield > 0 || w.safe > 0) return
     w.hurt = 0.25
     sfx('hurt')
   }
   f.hp -= dmg
   f.calm = 0
   f.flash = 0.1
+  if (by?.hero && w.steal) by.hp = Math.min(by.max, by.hp + dmg * w.steal)
+  // a rival that was just hit may dash sideways out of the line of fire
+  if (!f.hero && f.dash <= 0 && Math.random() < C.botDodge) {
+    const a = Math.random() * Math.PI * 2
+    f.dash = 0.25
+    f.dashX = Math.cos(a)
+    f.dashY = Math.sin(a)
+  }
   if (by?.hero) {
     sfx('hit')
     if (w.pops.length < 30) w.pops.push({ x: f.x + rnd(-8, 8), y: f.y - 22, t: 0, s: String(Math.round(dmg)), c: '#fff' })
@@ -372,16 +465,36 @@ function nearestCrate(w: World, f: F, range: number) {
 }
 
 function move(w: World, f: F, dx: number, dy: number, dt: number) {
+  let sp = f.speed
+  if (f.dash > 0) {
+    f.dash -= dt
+    dx = f.dashX
+    dy = f.dashY
+    sp *= f.hero ? C.dash.speed : 3
+  }
   const l = Math.hypot(dx, dy)
   if (l > 1) {
     dx /= l
     dy /= l
   }
-  f.vx = dx * f.speed
-  f.vy = dy * f.speed
+  f.vx = dx * sp
+  f.vy = dy * sp
   f.x = Math.max(FR, Math.min(w.size - FR, f.x + f.vx * dt))
   f.y = Math.max(FR, Math.min(w.size - FR, f.y + f.vy * dt))
   if (Math.abs(dx) > 0.2) f.face = dx > 0 ? -1 : 1
+}
+
+/** A rival's skill, by its kind: a fan of three, a heavy sniper shot, a dash in with a shotgun blast, or a ring of shots. */
+function botSkill(w: World, f: F, foe: F, tx: number, ty: number, ux: number, uy: number) {
+  if (f.kind === 'sniper') shoot(w, f, tx, ty, 0.02, { n: 1, mult: 2.5, speed: 1.8, range: 1.2 })
+  else if (f.kind === 'rush') {
+    f.dash = 0.3
+    f.dashX = ux
+    f.dashY = uy
+    shoot(w, f, tx, ty, 0.05, { n: 5, fan: 0.16, mult: 0.8 })
+  } else if (f.kind === 'elite') nova(w, f, 12, 0.9)
+  else shoot(w, f, tx, ty, 0.06, { n: 3, fan: 0.15, mult: 0.85 })
+  void foe
 }
 
 export function brain(w: World, f: F, dt: number) {
@@ -406,10 +519,27 @@ export function brain(w: World, f: F, dt: number) {
       dx = -ux
       dy = -uy
     }
+    // rushers close in, snipers keep their distance
+    if (f.kind === 'rush' && d > f.range * 0.5) {
+      dx += ux * 0.6
+      dy += uy * 0.6
+    }
+    // aim where the target will be when the shot gets there
+    const lead = f.hero ? 0.12 : (d / C.shotSpeed) * 0.7
+    const tx = foe.x + foe.vx * lead
+    const ty = foe.y + foe.vy * lead
     f.fire -= dt
     if (f.fire <= 0 && d < f.range) {
-      f.fire = f.fireEvery * rnd(0.95, 1.25)
-      shoot(w, f, foe.x + foe.vx * 0.15, foe.y + foe.vy * 0.15, 0.14)
+      f.fire = f.fireEvery * rnd(0.95, 1.2)
+      shoot(w, f, tx, ty, 0.09)
+    }
+    if (!f.hero) {
+      f.skill -= dt
+      // skills only once the match warms up (the first minute is for looting)
+      if (f.skill <= 0 && d < f.range && w.t > C.botSkillFrom) {
+        f.skill = rnd(C.botSkill[0], C.botSkill[1])
+        botSkill(w, f, foe, tx, ty, ux, uy)
+      }
     }
   } else {
     const cr = nearestCrate(w, f, 160)
@@ -445,6 +575,42 @@ export function brain(w: World, f: F, dt: number) {
   move(w, f, dx, dy, dt)
 }
 
+/** Dash: a quick burst the way the partner is going, and no damage for a moment. */
+export function useDash(w: World, sfx: (s: Sfx) => void) {
+  const h = w.hero
+  if (!h.alive || w.cd.dash > 0) return false
+  w.cd.dash = C.dash.cd * w.cdMul
+  h.dash = C.dash.time
+  h.dashX = w.dir.x
+  h.dashY = w.dir.y
+  w.safe = C.dash.safe
+  sfx('dash')
+  return true
+}
+/** The special move: a ring of strong piercing shots all around, which also wipes out rival shots close by. */
+export function useUlt(w: World, sfx: (s: Sfx) => void) {
+  const h = w.hero
+  if (!h.alive || w.cd.ult > 0) return false
+  w.cd.ult = C.ult.cd * w.cdMul
+  nova(w, h, C.ult.shots, C.ult.dmg, C.ult.pierce)
+  w.shots = w.shots.filter((s) => s.owner === 0 || dist2(s, h) > 140 * 140)
+  w.safe = Math.max(w.safe, 0.3)
+  w.pops.push({ x: h.x, y: h.y - 40, t: 0, s: 'ท่าไม้ตาย!', c: '#ffe14d' })
+  sfx('ult')
+  return true
+}
+/** The simulation's partner: specials when foes crowd in, a dash when hurt or Arceus is close. */
+function autoSkills(w: World, f: F) {
+  const near = w.fs.filter((o) => o.alive && !o.hero && dist2(o, f) < f.range * f.range).length
+  if (near >= 2) useUlt(w, () => {})
+  const a = w.arc.find((a) => dist2(a, f) < 200 * 200)
+  if (a) {
+    const d = Math.sqrt(dist2(a, f)) || 1
+    w.dir = { x: (f.x - a.x) / d, y: (f.y - a.y) / d }
+    useDash(w, () => {})
+  } else if (f.hp < f.max * 0.4 && near) useDash(w, () => {})
+}
+
 function heroStep(w: World, f: F, dt: number) {
   let dx = 0
   let dy = 0
@@ -455,9 +621,19 @@ function heroStep(w: World, f: F, dt: number) {
   const k = w.keys
   dx += (k.has('ArrowRight') || k.has('KeyD') ? 1 : 0) - (k.has('ArrowLeft') || k.has('KeyA') ? 1 : 0)
   dy += (k.has('ArrowDown') || k.has('KeyS') ? 1 : 0) - (k.has('ArrowUp') || k.has('KeyW') ? 1 : 0)
-  move(w, f, dx, dy, dt)
+  w.cd.dash = Math.max(0, w.cd.dash - dt)
+  w.cd.ult = Math.max(0, w.cd.ult - dt)
+  if (w.safe > 0) w.safe -= dt
+  if (Math.hypot(dx, dy) > 0.2) {
+    const l = Math.hypot(dx, dy)
+    w.dir = { x: dx / l, y: dy / l }
+  }
+  if (w.auto) {
+    autoSkills(w, f)
+    brain(w, f, dt)
+  } else move(w, f, dx, dy, dt)
   f.fire -= dt
-  if (f.fire <= 0) {
+  if (!w.auto && f.fire <= 0) {
     const foe = nearestFoe(w, f, f.range)
     const cr = foe ? null : nearestCrate(w, f, f.range * 0.75)
     const t = foe ?? cr
@@ -482,8 +658,10 @@ export function step(w: World, dt: number, sfx: (s: Sfx) => void): 'play' | 'ove
   for (const f of w.fs) {
     if (!f.alive) continue
     if (f.flash > 0) f.flash -= dt
+    if (f.orbHit > 0) f.orbHit -= dt
     if (!f.hero) {
       f.calm += dt
+      if (f.calm > 5 && f.hp < f.max) f.hp = Math.min(f.max, f.hp + f.max * 0.015 * dt)
       brain(w, f, dt)
     }
   }
@@ -507,6 +685,8 @@ export function step(w: World, dt: number, sfx: (s: Sfx) => void): 'play' | 'ove
       }
     }
   }
+  stepArceus(w, dt, sfx)
+  if (hero.alive && w.orbit) stepOrbit(w, sfx)
   // the zone burns whoever is outside it
   const dps = C.zoneDps[Math.min(w.zone.stage, C.zoneDps.length - 1)]
   for (const f of w.fs) {
@@ -592,6 +772,131 @@ export function step(w: World, dt: number, sfx: (s: Sfx) => void): 'play' | 'ove
   return 'play'
 }
 
+const ORB_R = 52
+const orbPos = (w: World, i: number) => {
+  const a = w.t * 3 + (i / w.orbit) * Math.PI * 2
+  return { x: w.hero.x + Math.cos(a) * ORB_R, y: w.hero.y + Math.sin(a) * ORB_R }
+}
+function stepOrbit(w: World, sfx: (s: Sfx) => void) {
+  for (let i = 0; i < w.orbit; i++) {
+    const o = orbPos(w, i)
+    for (const f of w.fs) {
+      if (!f.alive || f.hero || f.orbHit > 0 || dist2(o, f) > (FR + 9) ** 2) continue
+      f.orbHit = 0.5
+      hurt(w, f, w.hero.dmg * 0.7, w.hero, sfx)
+    }
+  }
+}
+
+/** Arceus: comes when the zone first closes in, then hunts along its edge. It never goes deep inside the zone, so the middle is safe. */
+function stepArceus(w: World, dt: number, sfx: (s: Sfx) => void) {
+  const K = C.arceus
+  const z = w.zone
+  if (!w.arc.length) {
+    // only once the edge has come inside the arena, so it has somewhere to run
+    if ((!z.shrinking && z.stage === 0) || z.r > w.size * 0.55) return
+    const n = K.count[w.mode]
+    for (let i = 0; i < n; i++) {
+      // it lands on the edge, on the far side from the partner
+      const ang = Math.atan2(w.hero.y - z.cy, w.hero.x - z.cx) + Math.PI + (i * Math.PI * 2) / Math.max(2, n) + rnd(-0.4, 0.4)
+      w.arc.push({ x: z.cx + Math.cos(ang) * z.r, y: z.cy + Math.sin(ang) * z.r, ang, dash: 0, warn: 0, next: rnd(K.dashEvery[0], K.dashEvery[1]), face: 1, dx: 0, dy: 0, roar: 1.5 })
+    }
+    w.feed.unshift({ s: '⚠ Arceus โผล่ที่ขอบวงแล้ว! อย่าเข้าใกล้', t: 0 })
+    sfx('roar')
+  }
+  const lo = Math.max(z.r * 0.5, z.r - K.inside)
+  const hi = z.r + K.outside
+  for (const a of w.arc) {
+    if (a.roar > 0) a.roar -= dt
+    // the prey: whoever is nearest and close to the edge (the partner smells a little stronger)
+    let prey: F | null = null
+    let best = K.sense * K.sense
+    for (const f of w.fs) {
+      if (!f.alive) continue
+      const r = Math.hypot(f.x - z.cx, f.y - z.cy)
+      if (r < lo - 60) continue
+      const d = dist2(a, f) * (f.hero ? 0.6 : 1)
+      if (d < best) {
+        best = d
+        prey = f
+      }
+    }
+    let tx: number
+    let ty: number
+    if (prey) {
+      tx = prey.x
+      ty = prey.y
+    } else {
+      // no prey: prowl along the edge
+      a.ang += (dt * K.speed * 0.6) / Math.max(200, z.r)
+      tx = z.cx + Math.cos(a.ang) * (z.r + 30)
+      ty = z.cy + Math.sin(a.ang) * (z.r + 30)
+    }
+    // the charge: a warning first, then a fast run the way it was looking
+    if (a.dash > 0) a.dash -= dt
+    else if (a.warn > 0) {
+      a.warn -= dt
+      if (a.warn <= 0) {
+        a.dash = K.dashTime
+        const d = Math.hypot(tx - a.x, ty - a.y) || 1
+        a.dx = (tx - a.x) / d
+        a.dy = (ty - a.y) / d
+        sfx('roar')
+      }
+    } else if (prey) {
+      a.next -= dt
+      if (a.next <= 0 && best < 320 * 320) {
+        a.next = rnd(K.dashEvery[0], K.dashEvery[1])
+        a.warn = K.warn
+      }
+    }
+    let vx: number
+    let vy: number
+    if (a.dash > 0) {
+      vx = a.dx * K.dashSpeed
+      vy = a.dy * K.dashSpeed
+    } else {
+      const d = Math.hypot(tx - a.x, ty - a.y)
+      const sp = a.warn > 0 ? K.speed * 0.25 : K.speed
+      vx = d > 4 ? ((tx - a.x) / d) * sp : 0
+      vy = d > 4 ? ((ty - a.y) / d) * sp : 0
+    }
+    a.x += vx * dt
+    a.y += vy * dt
+    if (Math.abs(vx) > 5) a.face = vx > 0 ? -1 : 1
+    // held to the band around the edge, and inside the arena
+    const r = Math.hypot(a.x - z.cx, a.y - z.cy) || 1
+    const rr = Math.max(lo, Math.min(hi, r))
+    a.x = z.cx + ((a.x - z.cx) / r) * rr
+    a.y = z.cy + ((a.y - z.cy) / r) * rr
+    a.x = Math.max(30, Math.min(w.size - 30, a.x))
+    a.y = Math.max(30, Math.min(w.size - 30, a.y))
+    a.ang = Math.atan2(a.y - z.cy, a.x - z.cx)
+    // whoever touches it gets trampled and thrown back
+    for (const f of w.fs) {
+      if (!f.alive) continue
+      const d2 = dist2(a, f)
+      if (d2 > K.touch * K.touch) continue
+      const d = Math.sqrt(d2) || 1
+      f.x = Math.max(FR, Math.min(w.size - FR, f.x + ((f.x - a.x) / d) * K.knock * dt))
+      f.y = Math.max(FR, Math.min(w.size - FR, f.y + ((f.y - a.y) / d) * K.knock * dt))
+      if (f.hero && (w.safe > 0 || w.shield > 0)) continue
+      f.hp -= f.max * K.dps * dt
+      f.calm = 0
+      f.flash = 0.1
+      if (f.hero) {
+        w.hurt = 0.25
+        w.arcTouch += dt
+        sfx('hurt')
+      }
+      if (f.hp <= 0) {
+        w.arcKills++
+        kill(w, f, undefined, sfx, true)
+      }
+    }
+  }
+}
+
 export function applyUp(w: World, u: Up) {
   const h = w.hero
   w.ups[u]++
@@ -607,7 +912,11 @@ export function applyUp(w: World, u: Up) {
   else if (u === 'regen') {
     w.regen += 0.025
     w.regenAfter = Math.max(1.5, w.regenAfter - 1)
-  } else w.magnet *= 1.6
+  } else if (u === 'magnet') w.magnet *= 1.6
+  else if (u === 'orbit') w.orbit++
+  else if (u === 'crit') w.crit += 0.15
+  else if (u === 'steal') w.steal += 0.04
+  else w.cdMul *= 0.8
 }
 export function rollUps(w: World): Up[] {
   const open = UPS.filter((u) => w.ups[u] < UP[u][2])
@@ -619,6 +928,80 @@ export function rollUps(w: World): Up[] {
 }
 
 /* ---------- drawing ---------- */
+const KIND_MARK: Record<Kind, string> = { plain: '', sniper: '🎯', rush: '⚡', tank: '🛡', elite: '👑' }
+// the skill buttons, in the field's own units from the bottom right
+const BTN = { ult: { dx: 46, dy: 92, r: 30 }, dash: { dx: 112, dy: 74, r: 24 } }
+const btnAt = (w: World, b: { dx: number; dy: number }) => ({ x: W - b.dx, y: w.h - b.dy })
+function drawArceus(ctx: CanvasRenderingContext2D, w: World, a: Arc, font: string) {
+  const im = img(493)
+  const s = 150
+  ctx.fillStyle = 'rgba(0,0,0,.28)'
+  ctx.beginPath()
+  ctx.ellipse(a.x, a.y + 34, 50, 14, 0, 0, Math.PI * 2)
+  ctx.fill()
+  // its reach
+  ctx.strokeStyle = a.warn > 0 || a.dash > 0 ? 'rgba(255,60,60,.8)' : 'rgba(255,215,90,.55)'
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.arc(a.x, a.y, C.arceus.touch, 0, Math.PI * 2)
+  ctx.stroke()
+  ctx.save()
+  ctx.translate(a.x, a.y - 20 + Math.sin(w.t * 4) * 3)
+  ctx.scale(a.face, 1)
+  ctx.shadowColor = a.dash > 0 ? '#ff4040' : '#ffd23f'
+  ctx.shadowBlur = 28
+  if (im.complete && im.naturalWidth) ctx.drawImage(im, -s / 2, -s / 2, s, s)
+  else {
+    ctx.fillStyle = '#f4f0d8'
+    ctx.beginPath()
+    ctx.arc(0, 0, 40, 0, Math.PI * 2)
+    ctx.fill()
+  }
+  ctx.restore()
+  ctx.textAlign = 'center'
+  ctx.font = `800 12px ${font}`
+  ctx.lineWidth = 3
+  ctx.strokeStyle = 'rgba(0,0,0,.6)'
+  ctx.fillStyle = '#ffd23f'
+  ctx.strokeText('ARCEUS', a.x, a.y - 82)
+  ctx.fillText('ARCEUS', a.x, a.y - 82)
+  if (a.warn > 0) {
+    ctx.font = `900 30px ${font}`
+    ctx.fillStyle = '#ff4040'
+    ctx.strokeText('!', a.x, a.y - 96)
+    ctx.fillText('!', a.x, a.y - 96)
+  }
+}
+function drawButtons(ctx: CanvasRenderingContext2D, w: World, font: string) {
+  const items: [keyof typeof BTN, string, number, number][] = [
+    ['dash', 'พุ่ง', w.cd.dash, C.dash.cd * w.cdMul],
+    ['ult', 'ท่าไม้ตาย', w.cd.ult, C.ult.cd * w.cdMul],
+  ]
+  for (const [k, label, left, full] of items) {
+    const b = BTN[k]
+    const p = btnAt(w, b)
+    ctx.fillStyle = left > 0 ? 'rgba(0,0,0,.45)' : k === 'ult' ? 'rgba(255,200,40,.85)' : 'rgba(120,200,255,.85)'
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, b.r, 0, Math.PI * 2)
+    ctx.fill()
+    if (left > 0) {
+      ctx.fillStyle = 'rgba(255,255,255,.35)'
+      ctx.beginPath()
+      ctx.moveTo(p.x, p.y)
+      ctx.arc(p.x, p.y, b.r, -Math.PI / 2, -Math.PI / 2 + (1 - left / full) * Math.PI * 2)
+      ctx.fill()
+    }
+    ctx.strokeStyle = '#fff'
+    ctx.lineWidth = 2
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, b.r, 0, Math.PI * 2)
+    ctx.stroke()
+    ctx.fillStyle = '#fff'
+    ctx.textAlign = 'center'
+    ctx.font = `700 ${k === 'ult' ? 10 : 11}px ${font}`
+    ctx.fillText(left > 0 ? String(Math.ceil(left)) : label, p.x, p.y + 4)
+  }
+}
 const FONT = () => getComputedStyle(document.body).fontFamily || 'sans-serif'
 
 function draw(ctx: CanvasRenderingContext2D, w: World, font: string) {
@@ -715,18 +1098,30 @@ function draw(ctx: CanvasRenderingContext2D, w: World, font: string) {
     ctx.fillStyle = f.hero ? '#4ee06a' : f.hp / f.max < 0.3 ? '#ff5b5b' : '#ffb347'
     ctx.fillRect(f.x - bw / 2, f.y - 32, bw * Math.max(0, f.hp / f.max), 5)
     if (!f.hero) {
-      ctx.fillStyle = '#fff'
+      ctx.fillStyle = f.kind === 'elite' ? '#ffd23f' : '#fff'
       ctx.font = `600 9px ${font}`
       ctx.textAlign = 'center'
-      ctx.fillText(`Lv${f.lv}${f.kills ? ' ★' + f.kills : ''}`, f.x, f.y - 35)
+      ctx.fillText(`${KIND_MARK[f.kind]}Lv${f.lv}${f.kills ? ' ★' + f.kills : ''}`, f.x, f.y - 35)
     }
   }
+  // orbiting orbs
+  if (hero.alive)
+    for (let i = 0; i < w.orbit; i++) {
+      const o = orbPos(w, i)
+      ctx.fillStyle = TYPE_COLOR[hero.type] ?? '#ffe14d'
+      ctx.beginPath()
+      ctx.arc(o.x, o.y, 8, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = '#fff'
+      ctx.lineWidth = 2
+      ctx.stroke()
+    }
   // shots
   for (const s of w.shots) {
     if (!seen(s, 10)) continue
     ctx.fillStyle = s.c
     ctx.beginPath()
-    ctx.arc(s.x, s.y, s.owner === 0 ? 4.5 : 4, 0, Math.PI * 2)
+    ctx.arc(s.x, s.y, s.big ? 7 : s.owner === 0 ? 4.5 : 4, 0, Math.PI * 2)
     ctx.fill()
     if (s.owner === 0) {
       ctx.strokeStyle = '#fff'
@@ -755,6 +1150,7 @@ function draw(ctx: CanvasRenderingContext2D, w: World, font: string) {
     ctx.stroke()
     ctx.setLineDash([])
   }
+  for (const a of w.arc) if (seen(a, 120)) drawArceus(ctx, w, a, font)
   // floating numbers
   ctx.textAlign = 'center'
   for (const p of w.pops) {
@@ -784,6 +1180,34 @@ function draw(ctx: CanvasRenderingContext2D, w: World, font: string) {
     ctx.lineTo(-6, 8)
     ctx.fill()
     ctx.restore()
+  }
+  // Arceus close but off screen: a red arrow at the edge
+  for (const a of w.arc) {
+    const sx = a.x - camX
+    const sy = a.y - camY
+    if (sx > 0 && sx < W && sy > 0 && sy < h) continue
+    if (dist2(a, hero) > 700 * 700) continue
+    const px = Math.max(18, Math.min(W - 18, sx))
+    const py = Math.max(60, Math.min(h - 110, sy))
+    const ang = Math.atan2(sy - py, sx - px)
+    ctx.save()
+    ctx.translate(px, py)
+    ctx.fillStyle = 'rgba(255,50,50,.9)'
+    ctx.beginPath()
+    ctx.arc(0, 0, 13, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.rotate(ang)
+    ctx.fillStyle = '#fff'
+    ctx.beginPath()
+    ctx.moveTo(11, 0)
+    ctx.lineTo(2, -6)
+    ctx.lineTo(2, 6)
+    ctx.fill()
+    ctx.restore()
+  }
+  if (w.safe > 0 && hero.alive) {
+    ctx.fillStyle = 'rgba(160,220,255,.12)'
+    ctx.fillRect(0, 0, W, h)
   }
   if (w.hurt > 0) {
     ctx.fillStyle = `rgba(255,0,0,${Math.min(0.15, w.hurt * 0.6)})`
@@ -839,6 +1263,12 @@ function draw(ctx: CanvasRenderingContext2D, w: World, font: string) {
   ctx.beginPath()
   ctx.arc(mx + hero.x * k, my + hero.y * k, 3, 0, Math.PI * 2)
   ctx.fill()
+  ctx.fillStyle = '#ff3030'
+  for (const a of w.arc) {
+    ctx.beginPath()
+    ctx.arc(mx + a.x * k, my + a.y * k, 4, 0, Math.PI * 2)
+    ctx.fill()
+  }
   ctx.strokeStyle = '#fff'
   ctx.lineWidth = 1
   ctx.strokeRect(mx, my, mm, mm)
@@ -855,6 +1285,7 @@ function draw(ctx: CanvasRenderingContext2D, w: World, font: string) {
   ctx.font = `600 11px ${font}`
   ctx.fillStyle = '#fff'
   txt(`HP ${Math.max(0, Math.ceil(hero.hp))}/${Math.round(hero.max)} · เลเวลในเกม ${w.lv}${w.found.coins ? ` · เก็บ ${w.found.coins} เหรียญ` : ''}${w.found.candy ? ` · แคนดี้ ${w.found.candy}` : ''}`, 14, h - 35)
+  if (hero.alive) drawButtons(ctx, w, font)
   // the stick
   if (w.joy) {
     ctx.strokeStyle = 'rgba(255,255,255,.6)'
@@ -937,6 +1368,9 @@ export default function Royale({ open, onClose }: { open: boolean; onClose: () =
       else if (s === 'loot') beep(1200, 0.05, 'sine', 0.03)
       else if (s === 'candy') chime([784, 1046, 1319, 1568], 70)
       else if (s === 'lvup') chime([523, 659, 784, 1046], 80)
+      else if (s === 'roar') chime([110, 98, 82, 73], 140, 'sawtooth')
+      else if (s === 'dash') beep(600, 0.08, 'triangle', 0.04)
+      else if (s === 'ult') chime([392, 523, 784, 1046], 50, 'square')
       else chime([330, 262, 196], 110, 'square')
     }
   }, [])
@@ -999,6 +1433,17 @@ export default function Royale({ open, onClose }: { open: boolean; onClose: () =
   useEffect(() => {
     if (!open || phase !== 'play') return
     const down = (e: KeyboardEvent) => {
+      const w = world.current
+      if (w && !paused.current && (e.code === 'Space' || e.code === 'KeyJ')) {
+        e.preventDefault()
+        useDash(w, sfx)
+        return
+      }
+      if (w && !paused.current && (e.code === 'KeyE' || e.code === 'KeyK')) {
+        e.preventDefault()
+        useUlt(w, sfx)
+        return
+      }
       if (e.code.startsWith('Arrow') || ['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) {
         e.preventDefault()
         world.current?.keys.add(e.code)
@@ -1011,7 +1456,7 @@ export default function Royale({ open, onClose }: { open: boolean; onClose: () =
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
     }
-  }, [open, phase])
+  }, [open, phase, sfx])
 
   const pos = (e: React.PointerEvent) => {
     const r = fieldEl.current!.getBoundingClientRect()
@@ -1021,7 +1466,17 @@ export default function Royale({ open, onClose }: { open: boolean; onClose: () =
     const w = world.current
     if (!w || paused.current) return
     const p = pos(e)
-    w.joy = { ox: p.x, oy: p.y, x: p.x, y: p.y }
+    // a tap on a skill button uses it and does not move
+    for (const k of ['ult', 'dash'] as const) {
+      const b = btnAt(w, BTN[k])
+      if (dist2(p, b) < (BTN[k].r + 8) ** 2) {
+        if (k === 'ult') useUlt(w, sfx)
+        else useDash(w, sfx)
+        return
+      }
+    }
+    if (w.joy) return
+    w.joy = { ox: p.x, oy: p.y, x: p.x, y: p.y, id: e.pointerId }
     try {
       e.currentTarget.setPointerCapture(e.pointerId)
     } catch {
@@ -1030,13 +1485,14 @@ export default function Royale({ open, onClose }: { open: boolean; onClose: () =
   }
   const touchMove = (e: React.PointerEvent) => {
     const w = world.current
-    if (!w?.joy) return
+    if (!w?.joy || w.joy.id !== e.pointerId) return
     const p = pos(e)
     w.joy.x = p.x
     w.joy.y = p.y
   }
-  const touchUp = () => {
-    if (world.current) world.current.joy = null
+  const touchUp = (e: React.PointerEvent) => {
+    const w = world.current
+    if (w?.joy && w.joy.id === e.pointerId) w.joy = null
   }
 
   const pick = (u: Up) => {
@@ -1103,7 +1559,7 @@ export default function Royale({ open, onClose }: { open: boolean; onClose: () =
         {phase === 'ready' && (
           <>
             <div className="royalehero">
-              <Sprite id={m.sp} shiny={m.shiny} />
+              <Sprite id={m.sp} shiny={m.shiny} rar={m.rar} />
               <div>
                 <b>
                   {E.displayName(m)} Lv.{m.lv}
@@ -1133,12 +1589,21 @@ export default function Royale({ open, onClose }: { open: boolean; onClose: () =
                 ยิง<b>ลังไม้</b>ได้ของ: ยาฟื้น HP · เหรียญ · EXP · โล่ · ลุ้น<b>แรร์แคนดี้</b> · ล้มคู่แข่งได้ EXP และของตก
               </li>
               <li>
-                เก็บ EXP จน<b>เลเวลในเกมอัป เลือกพลังได้</b>: ยิงหลายลูก ยิงรัว พลังเพิ่ม ตัวถึก ทะลุทะลวง ฯลฯ
+                เก็บ EXP จน<b>เลเวลในเกมอัป เลือกพลังได้</b>: ยิงหลายลูก ยิงรัว พลังเพิ่ม ตัวถึก ทะลุทะลวง ลูกพลังโคจร คริติคอล ดูดเลือด ฯลฯ
+              </li>
+              <li>
+                <b>สกิล</b>: ปุ่มฟ้า <b>พุ่ง</b> (พุ่งหลบไปทางที่เดิน ไม่โดนดาเมจชั่วครู่) · ปุ่มทอง <b>ท่าไม้ตาย</b> (ยิงรอบตัวทะลุศัตรู ลบกระสุนศัตรูรอบตัว) · คีย์บอร์ด Space / E
+              </li>
+              <li>
+                บอทเก่งขึ้น: 🎯 สไนเปอร์ยิงไกลแรง · ⚡ สายบุกพุ่งเข้ามายิงกระจาย · 🛡 ตัวถึก · 👑 อีลีทยิงรอบตัว · บอทหลบกระสุนและเล็งดักทางได้
+              </li>
+              <li>
+                <b>⚠ Arceus ยักษ์</b> โผล่ตอนโซนเริ่มหด แล้ววิ่งไล่ล่าอยู่<b>รอบขอบวง</b> โดนตัวเสีย HP หนักมาก มีเครื่องหมาย ! ก่อนพุ่งชาร์จ · มันไม่เข้ากลางวง หนีเข้าด้านในไว้
               </li>
               <li>
                 รางวัล<b>ไม่จำกัดต่อวัน</b>: ล้ม 1 ตัว {C.coinsKill} เหรียญ · ทุก {C.killsPerCandy} ตัวได้แรร์แคนดี้ 1 · ที่ 1 ได้ {C.placing[0][1] * M.place} เหรียญ + แคนดี้ {C.placing[0][2] * M.place} + ซองการ์ด {C.placing[0][3] * M.place} · ท็อป 3 ได้ {C.placing[1][1] * M.place} + แคนดี้ {C.placing[1][2] * M.place} + ซอง {C.placing[1][3] * M.place} · ท็อป 10 ได้ {C.placing[2][1] * M.place} + แคนดี้ {C.placing[2][2] * M.place}
               </li>
-              <li>ค่าพลังมาจากชนิด เลเวล พลังหมัด (ดาเมจ) ความอึด (HP) ของสวมใส่ และระดับการ์ด SR/SSR</li>
+              <li>ค่าพลังมาจากชนิด เลเวล พลังหมัด (ดาเมจ) ความอึด (HP) ของสวมใส่ และระดับการ์ด SR/SSR/UR/LEGENDARY</li>
             </ul>
             {note && <p className="toastline">{note}</p>}
             <button className="btn red" onClick={start}>

@@ -9,7 +9,16 @@ import { beep, chime } from '../media'
 import { Coin, Sprite, TypeChip } from '../components/common'
 
 type Stage = 'pack' | 'card' | 'shown'
-const RAR_TH: Record<Rar, string> = { R: 'R', SR: 'SR ★', SSR: 'SSR 👑' }
+const RAR_TH: Record<Rar, string> = { R: 'R', SR: 'SR ★', SSR: 'SSR 👑', UR: 'UR 💎', LEG: 'LEGENDARY 🔱' }
+const ORDER: Rar[] = ['LEG', 'UR', 'SSR', 'SR', 'R']
+const cls = (r: Rar) => (r === 'R' ? '' : ' ' + r.toLowerCase())
+const fanfare = (r: Rar) => {
+  if (r === 'LEG') chime([392, 523, 659, 784, 1046, 1319, 1568, 2093], 110)
+  else if (r === 'UR') chime([523, 784, 1046, 1319, 1568, 2093], 95, 'triangle')
+  else if (r === 'SSR') chime([523, 659, 784, 1046, 1319, 1568], 90)
+  else if (r === 'SR') chime([659, 880, 1175], 90)
+  else chime([523, 659], 80, 'sine')
+}
 
 /** Card packs: drag a finger along the top of the pack to tear it open, then tap the card to turn it over. */
 export default function Gacha({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -70,9 +79,7 @@ export default function Gacha({ open, onClose }: { open: boolean; onClose: () =>
   const flip = () => {
     if (stage !== 'card' || !pack) return
     setStage('shown')
-    if (pack.rar === 'SSR') chime([523, 659, 784, 1046, 1319, 1568], 90)
-    else if (pack.rar === 'SR') chime([659, 880, 1175], 90)
-    else chime([523, 659], 80, 'sine')
+    fanfare(pack.rar)
   }
   const take = (keep: boolean) => {
     if (!pack) return
@@ -85,11 +92,9 @@ export default function Gacha({ open, onClose }: { open: boolean; onClose: () =>
   const bulk = (n: number) => {
     const got = A.gachaMany(n, sellR)
     if (!got.length) return
-    const best = got.some((p) => p.rar === 'SSR') ? 'SSR' : got.some((p) => p.rar === 'SR') ? 'SR' : 'R'
-    if (best === 'SSR') chime([523, 659, 784, 1046, 1319, 1568], 90)
-    else if (best === 'SR') chime([659, 880, 1175], 90)
-    else chime([523, 659], 80, 'sine')
-    setMany(got)
+    fanfare(ORDER.find((r) => got.some((p) => p.rar === r)) ?? 'R')
+    // the best cards first
+    setMany([...got].sort((a, b) => ORDER.indexOf(a.rar) - ORDER.indexOf(b.rar)))
     setMsg('')
     next()
   }
@@ -97,7 +102,8 @@ export default function Gacha({ open, onClose }: { open: boolean; onClose: () =>
   if (!open) return null
   const s = pack ? E.sp(pack.sp) : null
   const have = pack ? g.mons.filter((m) => m.sp === pack.sp) : []
-  const glow = pack?.rar === 'SSR' ? ' ssr' : pack?.rar === 'SR' ? ' sr' : ''
+  const glow = pack ? cls(pack.rar) : ''
+  const pl = K.pityLeft(g.trainer)
 
   return (
     <div className="runner mini" role="dialog" aria-label="เปิดซองการ์ด">
@@ -112,6 +118,22 @@ export default function Gacha({ open, onClose }: { open: boolean; onClose: () =>
       </div>
       <div className="runpanel gacha">
         {msg && <p className="toastline">{msg}</p>}
+        {!many && (
+          <p className="pitybar">
+            <span>
+              การันตี SR ใน <b>{pl.sr}</b>
+            </span>
+            <span>
+              SSR ใน <b>{pl.ssr}</b>
+            </span>
+            <span>
+              UR 💎 ใน <b>{pl.ur}</b>
+            </span>
+            <span>
+              LEGENDARY 🔱 ใน <b>{pl.leg}</b> ซอง
+            </span>
+          </p>
+        )}
         {many && (
           <>
             <p className="result">
@@ -119,8 +141,8 @@ export default function Gacha({ open, onClose }: { open: boolean; onClose: () =>
             </p>
             <div className="pullgrid">
               {many.map((p, i) => (
-                <div key={i} className={'pull' + (p.rar === 'SSR' ? ' ssr' : p.rar === 'SR' ? ' sr' : '') + (p.kept ? '' : ' sold')}>
-                  <Sprite id={p.sp} shiny={p.shiny} />
+                <div key={i} className={'pull' + cls(p.rar) + (p.kept ? '' : ' sold')}>
+                  <Sprite id={p.sp} shiny={p.shiny} rar={p.rar} />
                   <b>{E.sp(p.sp).en}</b>
                   <small>
                     {RAR_TH[p.rar]}
@@ -138,7 +160,7 @@ export default function Gacha({ open, onClose }: { open: boolean; onClose: () =>
         {!many && left > 1 && pack && stage === 'pack' && (
           <div className="bulkbox">
             <label>
-              <input type="checkbox" checked={sellR} onChange={(e) => setSellR(e.target.checked)} /> ขายใบ R อัตโนมัติ (เก็บแค่ SR / SSR)
+              <input type="checkbox" checked={sellR} onChange={(e) => setSellR(e.target.checked)} /> ขายใบ R อัตโนมัติ (เก็บแค่ SR ขึ้นไป)
             </label>
             <div className="btnpair">
               <button className="btn" onClick={() => bulk(10)}>
@@ -154,7 +176,7 @@ export default function Gacha({ open, onClose }: { open: boolean; onClose: () =>
           <>
             <p className="result">ซองหมดแล้ว</p>
             <p className="hint center">
-              ได้ซองฟรีวันละ {T.GACHA.perDay} ซอง ไม่ได้เปิดก็สะสมไว้ได้ไม่จำกัด ซื้อเพิ่มได้ที่ร้านค้า · โอกาส SSR {T.GACHA.ssr * 100}% · SR {T.GACHA.sr * 100}% · ทุก {T.GACHA.pity} ซองได้ SR ขึ้นไปอย่างน้อย 1 ใบ
+              ได้ซองฟรีวันละ {T.GACHA.perDay} ซอง ไม่ได้เปิดก็สะสมไว้ได้ไม่จำกัด ซื้อเพิ่มได้ที่ร้านค้า · โอกาส LEGENDARY {T.GACHA.leg * 100}% · UR {T.GACHA.ur * 100}% · SSR {T.GACHA.ssr * 100}% · SR {T.GACHA.sr * 100}% · การันตี SR ทุก {T.GACHA.pity} · SSR ทุก {T.GACHA.pitySSR} · UR ทุก {T.GACHA.pityUR} · LEGENDARY ทุก {T.GACHA.pityLEG} ซอง
             </p>
             <button className="btn ghost" onClick={onClose}>
               กลับ
@@ -189,7 +211,7 @@ export default function Gacha({ open, onClose }: { open: boolean; onClose: () =>
               </span>
               <span className="gface">
                 <em>{RAR_TH[pack.rar]}</em>
-                {stage === 'shown' && <Sprite id={pack.sp} shiny={pack.shiny} />}
+                {stage === 'shown' && <Sprite id={pack.sp} shiny={pack.shiny} rar={pack.rar} />}
                 <b>
                   {s.en}
                   {T.RAR_MARK[pack.rar]}
@@ -201,7 +223,15 @@ export default function Gacha({ open, onClose }: { open: boolean; onClose: () =>
                   ))}
                 </span>
                 <small>
-                  Lv.{T.adoptLevel(E.depth(pack.sp))} · {pack.rar === 'R' ? 'ค่าพลังปกติ' : `ดาเมจและ HP ในยิม +${Math.round((T.rarBonus(pack.rar) - 1) * 100)}%`}
+                  {K.isSpecial(pack.rar) ? (
+                    <>
+                      Lv.100 · ค่าพลังเต็มทุกช่อง · ร่างไชนี่สีพิเศษ · ดาเมจและ HP +{Math.round((T.rarBonus(pack.rar) - 1) * 100)}%
+                    </>
+                  ) : (
+                    <>
+                      Lv.{T.adoptLevel(E.depth(pack.sp))} · {pack.rar === 'R' ? 'ค่าพลังปกติ' : `ดาเมจและ HP ในยิม +${Math.round((T.rarBonus(pack.rar) - 1) * 100)}%`}
+                    </>
+                  )}
                 </small>
               </span>
             </button>

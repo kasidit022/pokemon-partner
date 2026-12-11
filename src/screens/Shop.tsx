@@ -50,7 +50,7 @@ export default function Shop({ onEvolve }: { onEvolve: (monId: string) => void }
         <div className="shoprow">
           <div>
             <b>ซองการ์ดคู่หู</b> <span className="sub">มี {packsNow(t)} ซอง</span>
-            <small>ซองละ 1 ใบ ลุ้น R · SR ★ · SSR 👑 · ซื้อสะสมได้ไม่จำกัด</small>
+            <small>ซองละ 1 ใบ ลุ้น R · SR ★ · SSR 👑 · UR 💎 · LEGENDARY 🔱 · ซื้อสะสมได้ไม่จำกัด</small>
           </div>
           <span className="buys">
             <button className="buy" disabled={t.coins < T.GACHA.price} onClick={() => packs(1)}>

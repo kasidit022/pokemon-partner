@@ -731,7 +731,7 @@ export default function Runner({ open, onClose }: { open: boolean; onClose: () =
       >
         <canvas ref={canvas} style={{ width: W * scale, height: field.h * scale }} />
         <div ref={mon} className="runmon" style={{ width: PS * scale, height: PS * scale }}>
-          <Sprite id={m.sp} shiny={m.shiny} />
+          <Sprite id={m.sp} shiny={m.shiny} rar={m.rar} />
         </div>
       </div>
 

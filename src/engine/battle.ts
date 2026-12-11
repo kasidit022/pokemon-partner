@@ -13,7 +13,7 @@ const BEATS: Record<Move, Move> = { atk: 'chg', chg: 'grd', grd: 'atk' }
 export type Fighter = { sp: number; name: string; lv: number; hp: number; max: number; gauge: number; pow: number; def: number; types: string[] }
 
 /** A fighter of this species and level. Punch power adds damage, stamina adds HP, a held item its own bonus. */
-export function fighter(spId: number, lv: number, o: { name?: string; str?: number; sta?: number; held?: string; rar?: 'SR' | 'SSR' } = {}): Fighter {
+export function fighter(spId: number, lv: number, o: { name?: string; str?: number; sta?: number; held?: string; rar?: import('./types').Rar } = {}): Fighter {
   const G = T.GYM
   const s = sp(spId)
   const st = s.stats
