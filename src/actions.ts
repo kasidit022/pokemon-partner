@@ -495,21 +495,22 @@ export function useCandy(monId: string) {
 }
 
 /** Pays out a finished gym battle. */
-export function gymResult(i: number, win: boolean): G.GymReward | null {
+export function gymResult(floor: number, win: boolean): G.GymReward | null {
   let out: G.GymReward | null = null
   store.update((g) => {
     const m = E.activeMon(g)
     E.tickMon(m)
-    const r = G.gymReward(g.trainer, i, win)
-    G.applyGym(g.trainer, i, r)
+    const r = G.gymReward(g.trainer, floor, win)
+    const boss = G.isBoss(floor)
+    G.applyGym(g.trainer, floor, r)
     E.stat(g.trainer, win ? 'gymWins' : 'gymLosses')
-    m.energy = E.clamp(m.energy - T.GYM.energy)
-    m.hunger = E.clamp(m.hunger - T.GYM.hunger)
+    m.energy = E.clamp(m.energy - (boss ? T.GYM.energy : T.GYM.minion[0]))
+    m.hunger = E.clamp(m.hunger - (boss ? T.GYM.hunger : T.GYM.minion[1]))
     m.mood = E.clamp(m.mood + (win ? T.GYM.mood : 2))
     train(g)
     const ups = E.gainParty(g, m, { exp: r.exp, bond: win ? T.GYM.bond : 1, str: win ? T.GYM.str : 0 })
-    E.log(m, `${win ? 'ชนะ' : 'แพ้'}${G.GYMS[i].name}${r.first ? ' ได้เข็มกลัด!' : ''}`)
-    if (win) pk(g, r.first ? T.PACKS.gymFirst : T.PACKS.gymRematch, r.first ? 'ได้เข็มกลัดยิม' : 'ชนะยิม')
+    if (boss || r.first) E.log(m, `${win ? 'ชนะ' : 'แพ้'}หอคอยยิมชั้น ${floor}${r.first && boss ? ` ได้เข็มกลัด${G.GYMS[G.gymOf(floor)].name}!` : ''}`)
+    if (win && boss) pk(g, r.first ? T.PACKS.gymFirst : T.PACKS.gymRematch, r.first ? 'ได้เข็มกลัดยิม' : 'ชนะบอสยิม')
     celebrateLevels(m, ups)
     out = r
   })

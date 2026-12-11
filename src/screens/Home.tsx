@@ -19,7 +19,7 @@ import Royale from './Royale'
 import Defense from './Defense'
 import EvoTD from './EvoTD'
 import { packsNow } from '../engine/gacha'
-import { badges, GYMS } from '../engine/battle'
+import { badges, GYMS, topFloor } from '../engine/battle'
 import { Fishing, Memory, Shadow, Whack } from './Mini'
 import { runnerLeft } from '../engine/runner'
 
@@ -480,7 +480,7 @@ export default function Home({ onEvolve, onEvolveMon }: { onEvolve: () => void; 
           </span>
           ยิม
           <small>
-            แบทเทิลเป่ายิ้งฉุบ 3 ต่อ 3 · เข็มกลัด {badges(t)}/{GYMS.length}
+            หอคอย 100 ชั้น เป่ายิ้งฉุบ · ชั้น {topFloor(t)}/100 · เข็มกลัด {badges(t)}/{GYMS.length}
           </small>
         </button>
         <button className="act" onClick={() => setMini('memory')} disabled={!!m.act}>

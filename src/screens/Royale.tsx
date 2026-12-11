@@ -71,6 +71,12 @@ type F = {
   dashY: number
   /** Seconds until the partner's orbiting orbs can hit this one again. */
   orbHit: number
+  /** statuses: seconds of frost (and how strong), paralysis, being stopped, confusion */
+  frostT: number
+  frost: number
+  parT: number
+  stop: number
+  confT: number
 }
 type Kind = 'plain' | 'sniper' | 'rush' | 'tank' | 'elite'
 /** Arceus, roaming the edge of the zone. It cannot be hurt. */
@@ -180,6 +186,11 @@ function makeFighter(id: number, spId: number, lv: number, s: RY.FStats, x: numb
     dashX: 0,
     dashY: 0,
     orbHit: 0,
+    frostT: 0,
+    frost: 1,
+    parT: 0,
+    stop: 0,
+    confT: 0,
   }
 }
 
@@ -464,8 +475,38 @@ function nearestCrate(w: World, f: F, range: number) {
   return best
 }
 
+/** Water and ice frost, electric paralyses, psychic and ghost confuse: the status a shot of this type may leave. */
+const STATUS_OF: Record<string, 'frost' | 'ice' | 'par' | 'confuse'> = { water: 'frost', ice: 'ice', electric: 'par', psychic: 'confuse', ghost: 'confuse' }
+function inflict(w: World, f: F, type: string) {
+  const k = STATUS_OF[type]
+  const S = C.status
+  if (!k || !f.alive || Math.random() > S.chance) return
+  if (f.hero && (w.shield > 0 || w.safe > 0)) return
+  const t = f.hero ? S.heroTime : 1
+  if (k === 'frost' || k === 'ice') {
+    const [v, sec] = S[k]
+    f.frost = Math.min(f.frostT > 0 ? f.frost : 1, v)
+    f.frostT = sec * t
+  } else if (k === 'par') {
+    f.parT = S.par[1] * t
+    if (Math.random() < S.parStop[0]) f.stop = Math.max(f.stop, S.parStop[1] * t)
+  } else f.confT = S.confuse[1] * t
+}
+/** How fast a fighter moves with its statuses (never below a third). */
+const pace = (f: F) => Math.max(0.33, (f.frostT > 0 ? f.frost : 1) * (f.parT > 0 ? C.status.par[0] : 1) * (f.confT > 0 ? C.status.confuse[0] : 1))
+
 function move(w: World, f: F, dx: number, dy: number, dt: number) {
-  let sp = f.speed
+  if (f.stop > 0) {
+    f.vx = 0
+    f.vy = 0
+    return
+  }
+  // confused: it cannot walk straight
+  if (f.confT > 0 && f.dash <= 0) {
+    const a = Math.sin(w.t * 3 + f.id) * 1.3
+    ;[dx, dy] = [dx * Math.cos(a) - dy * Math.sin(a), dx * Math.sin(a) + dy * Math.cos(a)]
+  }
+  let sp = f.speed * pace(f)
   if (f.dash > 0) {
     f.dash -= dt
     dx = f.dashX
@@ -659,6 +700,14 @@ export function step(w: World, dt: number, sfx: (s: Sfx) => void): 'play' | 'ove
     if (!f.alive) continue
     if (f.flash > 0) f.flash -= dt
     if (f.orbHit > 0) f.orbHit -= dt
+    if (f.frostT > 0) f.frostT -= dt
+    if (f.parT > 0) f.parT -= dt
+    if (f.confT > 0) f.confT -= dt
+    // stopped by paralysis: no moving and no shooting
+    if (f.stop > 0) {
+      f.stop -= dt
+      f.fire += dt
+    }
     if (!f.hero) {
       f.calm += dt
       if (f.calm > 5 && f.hp < f.max) f.hp = Math.min(f.max, f.hp + f.max * 0.015 * dt)
@@ -723,6 +772,7 @@ export function step(w: World, dt: number, sfx: (s: Sfx) => void): 'play' | 'ove
         const by = byId(s.owner)
         const m = typeMult(s.type, f.types)
         hurt(w, f, s.dmg * (1 + (m - 1) * 0.5) * (!f.hero && by && !by.hero ? C.rivalVsRival : 1), by, sfx)
+        inflict(w, f, s.type)
         s.hit.push(f.id)
         if (s.pierce-- <= 0) {
           s.life = 0
@@ -792,20 +842,21 @@ function stepOrbit(w: World, sfx: (s: Sfx) => void) {
 function stepArceus(w: World, dt: number, sfx: (s: Sfx) => void) {
   const K = C.arceus
   const z = w.zone
+  // the track it laps: the edge of the zone, or a ring just inside the arena walls while the zone is bigger than that
+  const tr = Math.max(80, Math.min(z.r, Math.min(z.cx, z.cy, w.size - z.cx, w.size - z.cy) - 60))
   if (!w.arc.length) {
-    // only once the edge has come inside the arena, so it has somewhere to run
-    if ((!z.shrinking && z.stage === 0) || z.r > w.size * 0.55) return
+    if (w.t < K.startSec) return
     const n = K.count[w.mode]
     for (let i = 0; i < n; i++) {
-      // it lands on the edge, on the far side from the partner
+      // it lands on the track, on the far side from the partner
       const ang = Math.atan2(w.hero.y - z.cy, w.hero.x - z.cx) + Math.PI + (i * Math.PI * 2) / Math.max(2, n) + rnd(-0.4, 0.4)
-      w.arc.push({ x: z.cx + Math.cos(ang) * z.r, y: z.cy + Math.sin(ang) * z.r, ang, dash: 0, warn: 0, next: rnd(K.dashEvery[0], K.dashEvery[1]), face: 1, dx: 0, dy: 0, roar: 1.5 })
+      w.arc.push({ x: z.cx + Math.cos(ang) * tr, y: z.cy + Math.sin(ang) * tr, ang, dash: 0, warn: 0, next: rnd(K.dashEvery[0], K.dashEvery[1]), face: 1, dx: 0, dy: 0, roar: 1.5 })
     }
-    w.feed.unshift({ s: '⚠ Arceus โผล่ที่ขอบวงแล้ว! อย่าเข้าใกล้', t: 0 })
+    w.feed.unshift({ s: '⚠ Arceus วิ่งวนไล่ล่ารอบวงนอก! อย่าเข้าใกล้ขอบ', t: 0 })
     sfx('roar')
   }
-  const lo = Math.max(z.r * 0.5, z.r - K.inside)
-  const hi = z.r + K.outside
+  const lo = Math.max(tr * 0.5, tr - K.inside)
+  const hi = tr + K.outside
   for (const a of w.arc) {
     if (a.roar > 0) a.roar -= dt
     // the prey: whoever is nearest and close to the edge (the partner smells a little stronger)
@@ -827,10 +878,9 @@ function stepArceus(w: World, dt: number, sfx: (s: Sfx) => void) {
       tx = prey.x
       ty = prey.y
     } else {
-      // no prey: prowl along the edge
-      a.ang += (dt * K.speed * 0.6) / Math.max(200, z.r)
-      tx = z.cx + Math.cos(a.ang) * (z.r + 30)
-      ty = z.cy + Math.sin(a.ang) * (z.r + 30)
+      // no prey: run laps round the track, aiming a little ahead
+      tx = z.cx + Math.cos(a.ang + K.lead) * tr
+      ty = z.cy + Math.sin(a.ang + K.lead) * tr
     }
     // the charge: a warning first, then a fast run the way it was looking
     if (a.dash > 0) a.dash -= dt
@@ -928,6 +978,49 @@ export function rollUps(w: World): Up[] {
 }
 
 /* ---------- drawing ---------- */
+/** Ice crystals for frost, crackling sparks for paralysis, stars over the head for confusion. */
+function drawStatus(ctx: CanvasRenderingContext2D, w: World, f: F, font: string) {
+  if (f.frostT > 0) {
+    ctx.fillStyle = '#dff8ff'
+    for (let i = 0; i < 4; i++) {
+      const a = w.t * 1.5 + (i * Math.PI) / 2
+      ctx.save()
+      ctx.translate(f.x + Math.cos(a) * 20, f.y - 6 + Math.sin(a) * 14)
+      ctx.rotate(a)
+      ctx.beginPath()
+      ctx.moveTo(0, -4)
+      ctx.lineTo(2.5, 0)
+      ctx.lineTo(0, 4)
+      ctx.lineTo(-2.5, 0)
+      ctx.fill()
+      ctx.restore()
+    }
+  }
+  if (f.parT > 0 || f.stop > 0) {
+    ctx.strokeStyle = '#ffe14d'
+    ctx.lineWidth = 1.8
+    for (let i = 0; i < (f.stop > 0 ? 4 : 2); i++) {
+      const a = Math.random() * Math.PI * 2
+      const x0 = f.x + Math.cos(a) * 16
+      const y0 = f.y - 6 + Math.sin(a) * 16
+      ctx.beginPath()
+      ctx.moveTo(x0, y0)
+      ctx.lineTo(x0 + 4, y0 + 3)
+      ctx.lineTo(x0 + 1, y0 + 6)
+      ctx.lineTo(x0 + 6, y0 + 9)
+      ctx.stroke()
+    }
+  }
+  if (f.confT > 0) {
+    ctx.font = `700 10px ${font}`
+    ctx.textAlign = 'center'
+    for (let i = 0; i < 3; i++) {
+      const a = w.t * 5 + (i * Math.PI * 2) / 3
+      ctx.fillStyle = i === 0 ? '#ffe14d' : '#d7a8ff'
+      ctx.fillText('★', f.x + Math.cos(a) * 12, f.y - 44 + Math.sin(a) * 4)
+    }
+  }
+}
 const KIND_MARK: Record<Kind, string> = { plain: '', sniper: '🎯', rush: '⚡', tank: '🛡', elite: '👑' }
 // the skill buttons, in the field's own units from the bottom right
 const BTN = { ult: { dx: 46, dy: 92, r: 30 }, dash: { dx: 112, dy: 74, r: 24 } }
@@ -1083,6 +1176,7 @@ function draw(ctx: CanvasRenderingContext2D, w: World, font: string) {
     ctx.translate(f.x, f.y - 6)
     ctx.scale(f.face, 1)
     if (f.flash > 0) ctx.filter = 'brightness(2.2)'
+    else if (f.frostT > 0) ctx.filter = 'hue-rotate(160deg) saturate(.7) brightness(1.15)'
     if (im.complete && im.naturalWidth) ctx.drawImage(im, -s / 2, -s / 2, s, s)
     else {
       ctx.fillStyle = TYPE_COLOR[f.type] ?? '#ccc'
@@ -1091,6 +1185,7 @@ function draw(ctx: CanvasRenderingContext2D, w: World, font: string) {
       ctx.fill()
     }
     ctx.restore()
+    drawStatus(ctx, w, f, font)
     // HP bar
     const bw = 34
     ctx.fillStyle = 'rgba(0,0,0,.45)'
@@ -1116,17 +1211,57 @@ function draw(ctx: CanvasRenderingContext2D, w: World, font: string) {
       ctx.lineWidth = 2
       ctx.stroke()
     }
-  // shots
+  // shots: ice shards for water and ice, little bolts for electric, rippling rings for psychic and ghost, orbs for the rest
   for (const s of w.shots) {
     if (!seen(s, 10)) continue
-    ctx.fillStyle = s.c
-    ctx.beginPath()
-    ctx.arc(s.x, s.y, s.big ? 7 : s.owner === 0 ? 4.5 : 4, 0, Math.PI * 2)
-    ctx.fill()
-    if (s.owner === 0) {
-      ctx.strokeStyle = '#fff'
-      ctx.lineWidth = 1.5
+    const k = STATUS_OF[s.type]
+    const r = s.big ? 7 : s.owner === 0 ? 4.5 : 4
+    if (k === 'frost' || k === 'ice') {
+      ctx.save()
+      ctx.translate(s.x, s.y)
+      ctx.rotate(Math.atan2(s.vy, s.vx))
+      ctx.fillStyle = '#c8f4ff'
+      ctx.strokeStyle = s.owner === 0 ? '#fff' : '#4fb8e8'
+      ctx.lineWidth = 1.2
+      ctx.beginPath()
+      ctx.moveTo(r * 1.8, 0)
+      ctx.lineTo(0, -r * 0.8)
+      ctx.lineTo(-r * 1.4, 0)
+      ctx.lineTo(0, r * 0.8)
+      ctx.closePath()
+      ctx.fill()
       ctx.stroke()
+      ctx.restore()
+    } else if (k === 'par') {
+      const l = Math.hypot(s.vx, s.vy) || 1
+      const ux = s.vx / l
+      const uy = s.vy / l
+      ctx.strokeStyle = '#ffe14d'
+      ctx.lineWidth = s.big ? 3 : 2
+      ctx.beginPath()
+      ctx.moveTo(s.x - ux * 12, s.y - uy * 12)
+      ctx.lineTo(s.x - ux * 6 - uy * 4, s.y - uy * 6 + ux * 4)
+      ctx.lineTo(s.x - ux * 2 + uy * 4, s.y - uy * 2 - ux * 4)
+      ctx.lineTo(s.x + ux * 4, s.y + uy * 4)
+      ctx.stroke()
+    } else if (k === 'confuse') {
+      ctx.strokeStyle = s.type === 'ghost' ? '#9b6bff' : '#ff6bd5'
+      ctx.lineWidth = 2
+      for (let i = 0; i < 2; i++) {
+        ctx.beginPath()
+        ctx.arc(s.x, s.y, r * 0.6 + i * 3 + Math.sin(w.t * 20) * 1.2, 0, Math.PI * 2)
+        ctx.stroke()
+      }
+    } else {
+      ctx.fillStyle = s.c
+      ctx.beginPath()
+      ctx.arc(s.x, s.y, r, 0, Math.PI * 2)
+      ctx.fill()
+      if (s.owner === 0) {
+        ctx.strokeStyle = '#fff'
+        ctx.lineWidth = 1.5
+        ctx.stroke()
+      }
     }
   }
   // the zone: dark outside the circle, the next circle as a white line
@@ -1284,6 +1419,8 @@ function draw(ctx: CanvasRenderingContext2D, w: World, font: string) {
   ctx.fillRect(12, h - 16, bw * Math.min(1, w.xp / (C.xpBase + w.lv * C.xpPerLv)), 6)
   ctx.font = `600 11px ${font}`
   ctx.fillStyle = '#fff'
+  const st = [hero.frostT > 0 && '❄แช่แข็ง', (hero.parT > 0 || hero.stop > 0) && '⚡อัมพาต', hero.confT > 0 && '💫สับสน'].filter(Boolean).join(' ')
+  if (st) txt(st, 14, h - 50)
   txt(`HP ${Math.max(0, Math.ceil(hero.hp))}/${Math.round(hero.max)} · เลเวลในเกม ${w.lv}${w.found.coins ? ` · เก็บ ${w.found.coins} เหรียญ` : ''}${w.found.candy ? ` · แคนดี้ ${w.found.candy}` : ''}`, 14, h - 35)
   if (hero.alive) drawButtons(ctx, w, font)
   // the stick
@@ -1598,7 +1735,10 @@ export default function Royale({ open, onClose }: { open: boolean; onClose: () =
                 บอทเก่งขึ้น: 🎯 สไนเปอร์ยิงไกลแรง · ⚡ สายบุกพุ่งเข้ามายิงกระจาย · 🛡 ตัวถึก · 👑 อีลีทยิงรอบตัว · บอทหลบกระสุนและเล็งดักทางได้
               </li>
               <li>
-                <b>⚠ Arceus ยักษ์</b> โผล่ตอนโซนเริ่มหด แล้ววิ่งไล่ล่าอยู่<b>รอบขอบวง</b> โดนตัวเสีย HP หนักมาก มีเครื่องหมาย ! ก่อนพุ่งชาร์จ · มันไม่เข้ากลางวง หนีเข้าด้านในไว้
+                <b>สถานะ</b>: กระสุนธาตุน้ำ/น้ำแข็ง<b>แช่แข็ง</b>ให้ช้า · ไฟฟ้า<b>อัมพาต</b> ช้าและหยุดนิ่ง (ยิงไม่ได้) · พลังจิต/ผีทำให้<b>สับสน</b> เดินเซไปมา · ใช้ได้ทั้งเราและบอท พุ่งหลบหรือโล่กันได้
+              </li>
+              <li>
+                <b>⚠ Arceus ยักษ์</b> โผล่ตั้งแต่ต้นเกม <b>วิ่งวนไล่ล่ารอบวงนอก</b>ตลอด (วงหดมันก็วิ่งตาม) โดนตัวเสีย HP หนักมาก มีเครื่องหมาย ! ก่อนพุ่งชาร์จ · มันไม่เข้ากลางวง หนีเข้าด้านในไว้
               </li>
               <li>
                 รางวัล<b>ไม่จำกัดต่อวัน</b>: ล้ม 1 ตัว {C.coinsKill} เหรียญ · ทุก {C.killsPerCandy} ตัวได้แรร์แคนดี้ 1 · ที่ 1 ได้ {C.placing[0][1] * M.place} เหรียญ + แคนดี้ {C.placing[0][2] * M.place} + ซองการ์ด {C.placing[0][3] * M.place} · ท็อป 3 ได้ {C.placing[1][1] * M.place} + แคนดี้ {C.placing[1][2] * M.place} + ซอง {C.placing[1][3] * M.place} · ท็อป 10 ได้ {C.placing[2][1] * M.place} + แคนดี้ {C.placing[2][2] * M.place}

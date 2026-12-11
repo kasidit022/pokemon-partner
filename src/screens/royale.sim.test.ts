@@ -43,7 +43,7 @@ describe('battle royale simulation', () => {
     const c = sum(res(ur, 8), 'UR lv100')
     expect(c.avg).toBeLessThanOrEqual(a.avg)
     expect(b.avg).toBeGreaterThan(0)
-    const one = play(mid)
+    const one = play(ur)
     expect(one.arc).toBeGreaterThan(0)
   }, 120000)
 })

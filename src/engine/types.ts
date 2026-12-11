@@ -98,8 +98,8 @@ export type Trainer = {
   share: boolean
   /** The black Pikachu has been given. */
   black?: boolean
-  /** Gyms: badges won (gyms are beaten in order), and the day a rematch last paid coins. */
-  gym?: { badges: number; d: string }
+  /** The gym tower: the highest floor cleared (floors are climbed in order), bosses beaten, and an old field. */
+  gym?: { badges: number; d: string; floor?: number }
   /** Card packs: the day they were last counted, how many wait, packs since the last SR or better, and what the next one holds. */
   gacha?: { d: string; packs: number; pity: number; bonus?: string; next?: { sp: number; rar: Rar; shiny: boolean }; /** packs since the last SSR+, UR+ and LEG, for their guarantees */ pt?: { ssr: number; ur: number; leg: number } }
   /** The town: cleared plots, stock, what waits at each job site, tools, buildings and pokemon asking to move in. */

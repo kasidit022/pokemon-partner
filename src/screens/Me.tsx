@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
-import { badges, GYMS } from '../engine/battle'
+import { badges, GYMS, topFloor } from '../engine/battle'
 import { migrate, store, useGame } from '../store'
 import * as E from '../engine/engine'
 import type { Game } from '../engine/types'
@@ -91,6 +91,7 @@ export default function Me() {
             [
               ['เลเวลสูงสุด', `Lv.${Math.max(...g.mons.map((m) => m.lv))}`],
               ['เข็มกลัดยิม', `${badges(t)} / ${GYMS.length}`],
+              ['หอคอยยิม', `ชั้น ${topFloor(t)} / 100`],
               ['ยิม ชนะ · แพ้', `${st.gymWins ?? 0} · ${st.gymLosses ?? 0}`],
               ['บอสที่ชนะ', `${t.boss.wins} ตัว`],
               ['บอสระดับสูงสุดที่เปิด', `${t.boss.rank + 1}`],

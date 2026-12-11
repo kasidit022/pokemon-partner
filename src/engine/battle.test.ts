@@ -1,37 +1,44 @@
 import { describe, expect, it } from 'vitest'
 import { newGame, newMon, setHeld, gain } from './engine'
 import { GYM, HELD, levelCoins } from './tuning'
-import { GYMS, MOVES, aiMove, applyGym, badges, fighter, fighterOf, gymLevel, gymReward, gymTeam, myTeam, resolve } from './battle'
+import { GYMS, MOVES, aiMove, applyGym, badges, fighter, fighterOf, floorLevel, floorSpecies, floorTeam, gymOf, gymReward, isBoss, myTeam, resolve, topFloor, type Fighter } from './battle'
 import { playerStats } from './boss'
 import { ITEMS } from './items'
 
 describe('rock-paper-scissors battle', () => {
   const pair = () => [fighter(25, 20), fighter(4, 20)] as const
-  it('attack beats charge, charge beats guard, guard beats attack', () => {
+  it('rock beats scissors, scissors beat paper, paper beats rock; a draw chips both', () => {
     let [a, b] = pair()
-    expect(resolve(a, b, 'atk', 'chg')).toMatchObject({ win: 'a', toA: 0 })
+    expect(resolve(a, b, 'rock', 'scissors')).toMatchObject({ win: 'a', toA: 0 })
     expect(b.hp).toBeLessThan(b.max)
     ;[a, b] = pair()
-    expect(resolve(a, b, 'chg', 'grd').win).toBe('a')
-    expect([a.gauge, b.hp < b.max]).toEqual([GYM.charge, true])
+    expect(resolve(a, b, 'scissors', 'paper').win).toBe('a')
     ;[a, b] = pair()
-    expect(resolve(a, b, 'atk', 'grd')).toMatchObject({ win: 'b', toB: 0 })
-    expect(a.hp).toBeLessThan(a.max)
+    expect(resolve(a, b, 'rock', 'paper')).toMatchObject({ win: 'b', toB: 0 })
+    ;[a, b] = pair()
+    const d = resolve(a, b, 'paper', 'paper')
+    expect(d.win).toBe('draw')
+    expect(d.toA > 0 && d.toB > 0).toBe(true)
   })
-  it('turns a full gauge into a special that even a guard only halves', () => {
+  it('fires the ultimate on the third win and empties the gauge', () => {
     const [a, b] = pair()
-    const plain = resolve(fighter(25, 20), fighter(4, 20), 'atk', 'chg').toB
-    a.gauge = 100
-    const r = resolve(a, b, 'atk', 'grd')
-    expect([r.specA, a.gauge, r.toA]).toEqual([true, 0, 0])
-    expect(r.toB).toBeGreaterThan(plain)
+    const one = resolve(a, b, 'rock', 'scissors')
+    resolve(a, b, 'rock', 'scissors')
+    expect(a.gauge).toBeGreaterThan(60)
+    const r = resolve(a, b, 'rock', 'scissors')
+    expect([r.specA, a.gauge]).toEqual([true, 0])
+    expect(r.toB).toBeGreaterThan(one.toB * 2)
+  })
+  it('lets the computer read the last hand', () => {
+    expect(aiMove([1, 1, 1], 1, 'rock')).toBe('paper')
+    expect(aiMove([1, 0, 0], 0, 'rock')).toBe('rock')
   })
   it('always ends, whatever is played', () => {
     let i = 0
     const rnd = () => ((i++ * 7919) % 1000) / 1000
     const [a, b] = pair()
     let n = 0
-    while (a.hp > 0 && b.hp > 0 && n++ < 500) resolve(a, b, MOVES[Math.floor(rnd() * 3)], aiMove(b, a, [1, 1, 1], rnd))
+    while (a.hp > 0 && b.hp > 0 && n++ < 500) resolve(a, b, MOVES[Math.floor(rnd() * 3)], aiMove([1, 1, 1], 0, undefined, rnd))
     expect(n).toBeLessThan(500)
   })
   it('makes level, training and held items count', () => {
@@ -42,30 +49,61 @@ describe('rock-paper-scissors battle', () => {
   })
 })
 
-describe('gyms', () => {
-  it('are eight teams of three that exist, each stronger than the last, with a gift that is an item', () => {
-    expect(GYMS).toHaveLength(8)
-    for (let i = 0; i < GYMS.length; i++) {
-      const team = gymTeam(i)
-      expect(team).toHaveLength(3)
-      for (const f of team) expect(f.max).toBeGreaterThan(0)
-      expect(ITEMS.some((x) => x.id === GYMS[i].gift)).toBe(true)
-      if (i) expect(gymLevel(i, 0)).toBeGreaterThan(gymLevel(i - 1, 0))
+describe('the gym tower', () => {
+  it('has a hundred floors in ten gyms, a leader every tenth, stronger as it climbs', () => {
+    expect(GYMS).toHaveLength(10)
+    for (let f = 1; f <= 100; f++) {
+      const team = floorTeam(f)
+      expect(team.length).toBeGreaterThan(0)
+      for (const x of team) expect(x.max).toBeGreaterThan(0)
+      if (isBoss(f)) expect(floorSpecies(f)).toEqual(GYMS[gymOf(f)].team)
+      else for (const id of floorSpecies(f)) expect(id).toBeGreaterThan(0)
+      if (f > 1) expect(floorLevel(f)).toBeGreaterThanOrEqual(floorLevel(f - 1) - 5)
     }
+    expect([isBoss(10), isBoss(11), gymOf(10), gymOf(11), gymOf(100)]).toEqual([true, false, 0, 1, 9])
+    expect(floorLevel(100, 2)).toBe(100)
+    for (const y of GYMS) expect(ITEMS.some((x) => x.id === y.gift)).toBe(true)
   })
-  it('give the badge and the gift once, then a smaller rematch fee once a day', () => {
+  it('pays a first clear in full and a leader its badge and gift, a cleared floor a share', () => {
     const t = newGame('x', 1).trainer
-    const now = new Date(2026, 11, 8, 12).getTime()
-    const first = gymReward(t, 0, true, now)
-    expect(first).toMatchObject({ first: true, coins: GYM.coins, gift: GYMS[0].gift })
-    applyGym(t, 0, first, now)
-    expect([badges(t), t.inv[GYMS[0].gift], t.coins]).toEqual([1, 1, 300 + GYM.coins])
-    const again = gymReward(t, 0, true, now)
-    expect(again).toMatchObject({ first: false, gift: null, coins: GYM.coins * GYM.rematch })
-    applyGym(t, 0, again, now)
-    expect(gymReward(t, 0, true, now).coins).toBe(0)
-    expect(gymReward(t, 0, false, now)).toMatchObject({ coins: 0, gift: null })
-    expect(badges(t)).toBe(1)
+    const r1 = gymReward(t, 1, true)
+    expect(r1).toMatchObject({ first: true, coins: GYM.coins + GYM.coinsPerFloor, gift: null })
+    applyGym(t, 1, r1)
+    expect([topFloor(t), t.coins]).toEqual([1, 300 + r1.coins])
+    expect(gymReward(t, 1, true)).toMatchObject({ first: false, coins: Math.round(r1.coins * GYM.rematch) })
+    expect(gymReward(t, 2, false)).toMatchObject({ coins: 0, first: false })
+    t.gym!.floor = 9
+    const boss = gymReward(t, 10, true)
+    expect(boss.gift).toBe(GYMS[0].gift)
+    applyGym(t, 10, boss)
+    expect([badges(t), t.inv[GYMS[0].gift]]).toEqual([1, 1])
+  })
+  it('is winnable at an even level with plain luck, and harder far below it (sim)', () => {
+    let seed = 7
+    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+    const fight = (mine: Fighter[], foes: Fighter[], read: number) => {
+      let i = 0
+      let j = 0
+      let last: (typeof MOVES)[number] | undefined
+      let n = 0
+      while (i < mine.length && j < foes.length && n++ < 999) {
+        const mv = MOVES[Math.floor(rnd() * 3)]
+        resolve(mine[i], foes[j], mv, aiMove([1, 1, 1], read, last, rnd))
+        last = mv
+        if (foes[j].hp <= 0) j++
+        if (j < foes.length && mine[i].hp <= 0) i++
+      }
+      return j >= foes.length
+    }
+    const rate = (f: number, lv: number) => {
+      let w = 0
+      for (let k = 0; k < 200; k++) w += +fight([25, 6, 9].map((id) => fighter(id, lv)), floorTeam(f), 0.2)
+      return w / 200
+    }
+    const out = [9, 10, 50, 100].map((f) => `floor ${f}: even ${rate(f, floorLevel(f))} · 10 below ${rate(f, Math.max(1, floorLevel(f) - 10))}`)
+    console.log(out.join('\n'))
+    expect(rate(9, floorLevel(9))).toBeGreaterThan(0.6)
+    expect(rate(50, floorLevel(50) - 10)).toBeLessThan(rate(50, floorLevel(50)))
   })
   it('send the active partner first and leave out those that are away', () => {
     const g = newGame('x', 1)

@@ -1,12 +1,27 @@
 import { describe, expect, it } from 'vitest'
-import { freshDefense, openSlot, placeTower, startWave, stepDefense, upgrade, type DWorld } from './Defense'
+import { canBlock, freshDefense, openSlot, placeTower, startWave, stepDefense, upgrade, type DWorld } from './Defense'
 import * as DF from '../engine/defense'
 import { newMon } from '../engine/engine'
 import { cardMon } from '../engine/gacha'
 import type { Mon } from '../engine/types'
 
-// pads near the path's bends first, they cover the most of it
-const ORDER = [5, 1, 9, 10, 6, 2, 4, 11, 0, 12, 13, 8, 3, 7]
+import { DEFENSE } from '../engine/tuning'
+
+/** The free cell off the road that covers the most of it. */
+function bestCell(w: DWorld) {
+  let best = -1
+  let bs = -1
+  for (let k = 0; k < DF.GRID.cols * DF.GRID.rows; k++) {
+    if (w.route.includes(k) || !canBlock(w, k)) continue
+    const [x, y] = DF.cellXY(k)
+    const n = w.route.filter((r) => {
+      const [rx, ry] = DF.cellXY(r)
+      return (rx - x) ** 2 + (ry - y) ** 2 <= (DEFENSE.range * 0.9) ** 2
+    }).length
+    if (n > bs) [best, bs] = [k, n]
+  }
+  return best
+}
 
 /** Plays a whole run: fills pads with the strongest, then spends gold on slots and upgrades. */
 function run(team: Mon[], cap = 150) {
@@ -15,7 +30,7 @@ function run(team: Mon[], cap = 150) {
     for (let k = 0; k < 50; k++) {
       const free = team.filter((m) => !w.towers.some((t) => t.mon.id === m.id))
       if (w.towers.length < w.slots && free.length) {
-        placeTower(w, ORDER.find((p) => !w.towers.some((t) => t.pad === p))!, free[0])
+        placeTower(w, bestCell(w), free[0])
         continue
       }
       const low = [...w.towers].sort((a, b) => a.lv - b.lv)[0]

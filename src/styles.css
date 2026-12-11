@@ -305,6 +305,26 @@ h4 { margin: 12px 0 8px; font-size: 16px; font-weight: 600; }
 .duelbtns .btn { display: grid; padding: 8px 4px; height: auto; min-height: 64px; line-height: 1.2; }
 .duelbtns .btn small { font-size: 11px; font-weight: 400; opacity: .8; }
 .duelbtns .btn.lastmv { box-shadow: inset 0 0 0 2px var(--gold); }
+.duelbtns .btn .hand { font-size: 30px; line-height: 1.1; }
+.hands { display: flex; justify-content: center; align-items: center; gap: 18px; font-size: 44px; min-height: 56px; }
+.hands span { animation: handpop .35s ease-out; }
+.hands .won { filter: drop-shadow(0 0 8px var(--gold)); }
+.hands .lost { opacity: .45; }
+.hands i { font-size: 14px; font-style: normal; color: var(--mut); }
+@keyframes handpop { from { transform: scale(.4) rotate(-20deg); opacity: 0; } }
+.pips { letter-spacing: 3px; color: var(--gold); font-weight: 700; }
+.ultflash { text-align: center; font-weight: 900; font-size: 26px; color: var(--gold); text-shadow: 0 0 12px #ff8a00; animation: ultpop .6s ease-out; }
+@keyframes ultpop { from { transform: scale(2.2); opacity: 0; } }
+.duel.shake { animation: duelshake .4s; }
+@keyframes duelshake { 25% { transform: translateX(-6px); } 50% { transform: translateX(6px); } 75% { transform: translateX(-3px); } }
+.floorbox { display: grid; gap: 8px; padding: 12px; border-radius: 18px; background: var(--card, rgba(255,255,255,.06)); margin-bottom: 10px; }
+.floorbox .foes { display: flex; gap: 4px; justify-content: center; }
+.floorbox .foes img { width: 64px; height: 64px; }
+.floorstep { display: flex; gap: 8px; align-items: center; justify-content: center; }
+.towerbar { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; margin: 6px 0 10px; }
+.towerbar span { height: 10px; border-radius: 4px; background: rgba(255,255,255,.12); }
+.towerbar span.done { background: var(--gold); }
+.towerbar span.part { background: linear-gradient(90deg, var(--gold) var(--p), rgba(255,255,255,.12) var(--p)); }
 .btnpair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 /* the pen on the trainer page */
 .farm { position: relative; height: 250px; margin-bottom: 12px; border-radius: 24px; overflow: hidden; background: linear-gradient(var(--g1), var(--g2)); user-select: none; -webkit-user-select: none; }

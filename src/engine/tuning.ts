@@ -244,8 +244,10 @@ export const statFor = (lv: number) => 10 * (lv - 1) ** 2
 
 // Gym battles (rock-paper-scissors). A round's damage is base × the attacker's power × type ÷ the defender's bulk.
 export const GYM = {
+  // a boss floor costs energy/hunger, a minion floor minion[0]/minion[1]
   energy: 10,
   hunger: 5,
+  minion: [4, 2],
   mood: 8,
   team: 3,
   base: 28,
@@ -255,22 +257,27 @@ export const GYM = {
   powPerLv: 0.04,
   perStrLv: 0.03,
   perStaLv: 0.02,
-  special: 2.2,
-  clash: 0.6,
-  counter: 0.5,
-  guardedSpecial: 0.5,
-  charge: 60,
-  chargeHit: 0.4,
-  chargeDraw: 35,
-  // the first gym's first fighter is level lv; every gym after it is lvPerGym higher
-  lv: 10,
-  lvPerGym: 6,
-  exp: 60,
-  expPerGym: 30,
+  // rock-paper-scissors: the winner of a round hits, a draw chips both; ultWins wins in a row of charge fire the ultimate
+  win: 1,
+  draw: 0.3,
+  special: 2.6,
+  ultWins: 3,
+  // the tower: floors floors, every bossEvery-th a boss; a floor's foes are lv lv0 + floor × lvPerFloor (capped at 100)
+  floors: 100,
+  bossEvery: 10,
+  lv0: 2,
+  lvPerFloor: 0.95,
+  bossLv: [1, 3, 5],
+  // bosses sometimes read the player: the chance to play what beats the player's last hand, up to readMax
+  readPerFloor: 0.004,
+  readMax: 0.35,
+  exp: 40,
+  expPerFloor: 4,
   loseExp: 0.3,
-  coins: 100,
-  coinsPerGym: 50,
-  // a gym already beaten pays this share of its coins, once a day
+  coins: 60,
+  coinsPerFloor: 12,
+  bossPay: 3,
+  // a floor already cleared pays this share of its coins
   rematch: 0.25,
   str: 5,
   bond: 5,
@@ -377,6 +384,10 @@ export const ROYALE = {
   speedPerSpe: 0.35,
   range: 230,
   shotSpeed: 420,
+  // statuses from shots, by the shooter's first type (like the base defense): water/ice frost, electric paralysis,
+  // psychic/ghost confusion. chance per hit; [speed factor, seconds]; paralysis may stop the target (chance, seconds),
+  // which then cannot move or shoot; the partner suffers them for heroTime of the time
+  status: { chance: 0.3, frost: [0.6, 1.6], ice: [0.45, 2], par: [0.7, 1.8], parStop: [0.25, 0.5], confuse: [0.6, 2.2], heroTime: 0.5 },
   // rivals hurt each other for only this share of the damage, so the field thins out with the zone, not all at once
   rivalVsRival: 0.12,
   // share of rivals that go after other rivals; the rest only fight the partner, or back when hit
@@ -403,9 +414,10 @@ export const ROYALE = {
   // the partner's skills: dash (seconds of cooldown, of the dash, of not being hit) and the special move (cooldown, shots, damage each)
   dash: { cd: 4, time: 0.22, speed: 4, safe: 0.4 },
   ult: { cd: 14, shots: 18, dmg: 1.6, pierce: 2 },
-  // Arceus roams the edge of the zone once that edge is inside the arena (during the first shrink) and hunts whoever is near it.
-  // It stays between `inside` px inside the edge and `outside` px beyond it; touching it burns `dps` of max HP a second.
-  arceus: { count: { normal: 1, long: 2 }, speed: 170, dashSpeed: 380, dashEvery: [4, 7], warn: 0.8, dashTime: 1.1, inside: 150, outside: 260, sense: 520, touch: 54, dps: 0.9, knock: 110 },
+  // Arceus runs laps round the outer ring from startSec into the match (the zone's edge, or just inside the arena walls while
+  // the zone is bigger) and hunts whoever comes near it. It stays between `inside` px inside the ring and `outside` px beyond it;
+  // lead: how far ahead (radians) it aims while lapping; touching it burns `dps` of max HP a second.
+  arceus: { count: { normal: 1, long: 2 }, startSec: 4, lead: 0.35, speed: 170, dashSpeed: 380, dashEvery: [4, 7], warn: 0.8, dashTime: 1.1, inside: 150, outside: 260, sense: 520, touch: 54, dps: 0.9, knock: 110 },
   perStrLv: 0.05,
   perStaLv: 0.05,
   regenAfter: 4,
@@ -551,6 +563,8 @@ export const DEFENSE = {
   gold: 160,
   // pads open at the start, and the gold for each one after
   freeSlots: 2,
+  // a rock for the maze costs rock gold and gives it all back when broken
+  rock: 15,
   slots: [0, 0, 120, 260, 480, 800, 1300, 2000],
   dmg: 1,
   range: 105,
@@ -565,27 +579,48 @@ export const DEFENSE = {
   // every evolution adds evoBoost damage on top of the better species stats
   evoAt: [5, 10],
   evoBoost: 1.2,
-  // role by type: [damage, time between shots, range]
+  // role by type: [damage, time between shots, range]. Status towers hit softly but slow the wave down; buff towers do not shoot.
   roles: {
     splash: [0.85, 1.15, 0.95],
-    slow: [0.75, 1, 1],
-    chain: [0.8, 1.05, 1],
+    frost: [0.45, 1, 1],
+    par: [0.5, 1.1, 1],
     poison: [0.55, 0.9, 1],
+    confuse: [0.45, 1.1, 1.05],
     snipe: [1.6, 1.7, 1.6],
     heavy: [2.1, 1.75, 0.9],
     rapid: [0.55, 0.5, 0.95],
+    buff: [0, 1, 0.9],
   } as Record<string, [number, number, number]>,
   splashR: 42,
-  slow: [0.55, 1.2],
-  chain: [2, 75, 0.6],
   poison: [0.6, 3],
   crit: [0.25, 2.5],
   stun: [0.2, 0.35],
+  // statuses: [speed factor, seconds]; water frosts lightly, ice hard and may freeze solid (chance, seconds);
+  // paralysis slows and may stop the target (chance, seconds); confusion slows and turns it round now and then (chance a second, seconds back)
+  frostWater: [0.65, 1.4],
+  frostIce: [0.45, 1.8],
+  freeze: [0.12, 0.8],
+  par: [0.7, 2],
+  parStop: [0.25, 0.6],
+  confuse: [0.55, 2.5],
+  confuseBack: [0.6, 0.5],
+  // bosses shrug statuses off this much faster
+  bossStatus: 0.5,
+  // buff towers: nearby towers (within the buff tower's range) deal this much more, plus per upgrade level and per evolution
+  buff: [0.2, 0.02, 0.1],
+  // the player's own skills: rally (all towers fire `rate` times as fast for `sec`) and hail (every enemy frozen for `sec`)
+  rally: { cd: 45, sec: 10, rate: 1.5 },
+  hail: { cd: 60, sec: 3 },
   // enemies: HP grows by hpGrow a wave, bosses every bossEvery waves, fast swarms every swarmEvery
   hp: 34,
   hpGrow: 1.115,
   speed: 46,
   count: [7, 0.75, 38],
+  // swarm waves use one species from the tier for the wave (a new tier every tierEvery waves); fast waves are runners;
+  // from mixFrom on, every mixEvery-th wave mixes species from the tier and the one below
+  tierEvery: 8,
+  mixFrom: 12,
+  mixEvery: 3,
   bossEvery: 10,
   bossHp: 22,
   swarmEvery: 5,
